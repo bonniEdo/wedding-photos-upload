@@ -30,7 +30,13 @@ h1,h2,p {margin:0;font-weight:500}
 #twins i {left:28%;top:42%;box-shadow:0 0 10px 6px #fff3ba,0 0 36px 15px #ffb53f,0 0 75px 24px #ffa33166}
 #twins i+i {left:72%;top:58%}
 #twins i:before {content:'';position:absolute;inset:-38px -70px;transform:rotate(-38deg);border:1px dotted #fcd48699;border-radius:50%;box-shadow:inset 0 0 15px #ffda9133}
-#coupleImage {position:relative;width:90px;height:90px;object-fit:cover;border:1px solid;border-radius:50%}
+#twins {border-radius:50%}
+#twins:has(#coupleImage:not([hidden])) {width:90px;height:90px;background:none}
+#twins:has(#coupleImage:not([hidden])) i {display:none}
+#twins:focus:not(:focus-visible) {outline:none}
+#twins:focus-visible {outline:2px solid #ffe4b3;outline-offset:4px}
+#coupleImage {display:block;width:100%;height:100%;object-fit:cover;border:1px solid #ffe4b3;border-radius:50%;box-shadow:0 0 14px #ffc16340}
+#coupleImage[hidden] {display:none}
 .focused #sky,.listing #sky {opacity:.16}
 .focused #twins {left:31%;pointer-events:none}
 .listing #twins {display:none}
