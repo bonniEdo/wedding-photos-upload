@@ -7,7 +7,7 @@
     drive.hidden = true;
   }
   const links = [
-    ['photos.html','上傳照片'],['people.html','相遇星球'],
+    ['photos.html','上傳照片'],['people.html','我們的連結'],
     ['selfie.html','找自己'],['wall.html','照片牆'],
     ['https://bonniedo.github.io/yo-bo-invitation/','喜帖 ↗']
   ];

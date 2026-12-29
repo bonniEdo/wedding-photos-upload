@@ -278,6 +278,6 @@ Google Drive 匯入依官方 files.list 分頁及 files.get `alt=media` 下載�
 
 送出前無法連線或 Google 拒絕時為 HTTP 502、`code:GOOGLE_FORMS_PENDING`、`localSaved:true`。POST 後連線中斷或回應不明時為 HTTP 502、`code:GOOGLE_FORMS_UNCERTAIN`、`localSaved:true`，必須到 Google 試算表用回覆編號核對，系統不會自動重送這筆。已確認的同一回覆編號不重送；Google 本身沒有此自訂編號的去重保證。可執行 `node backend/sync-invitations.js` 補送尚未提交的歷史紀錄；它同樣不會重送不確定紀錄，目前沒有背景排程。見 `integrations/google-forms/README.md`。
 
-### 相遇星球高清頭像
+### 人物相簿高清頭像
 
 `GET /api/face/people/:id/portrait` 使用賓客權限，只讀取人物目前代表照的 JPEG 裁切（最高 512px）。沒有可用裁切時沿用 160px 縮圖。瀏覽與拖曳使用人物清單的 thumbnail，點擊聚焦才請求大圖。
