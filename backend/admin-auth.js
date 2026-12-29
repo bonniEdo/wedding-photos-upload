@@ -60,6 +60,10 @@ module.exports=function attachAdmin(app,{guest,password,secureCookie,faceURL,dri
     }catch(e){res.status(503).json({ok:false,message:'人臉服務暫時無法使用，請確認 Python 服務已啟動'});}
   }
   app.get('/api/admin/people',(req,res)=>forward(req,res,'/admin/people'));
+  for(const action of ['preview','apply','restore']){
+    const route='/admin/regroup/'+action;
+    app.post('/api'+route,express.json({limit:'8kb'}),(req,res)=>forward(req,res,route));
+  }
   app.post('/api/admin/merge',express.json({limit:'16kb'}),(req,res)=>forward(req,res,'/admin/merge'));
   app.post('/api/admin/undo',express.json({limit:'8kb'}),(req,res)=>forward(req,res,'/admin/undo'));
   app.get('/api/admin/face-reviews',(req,res)=>{

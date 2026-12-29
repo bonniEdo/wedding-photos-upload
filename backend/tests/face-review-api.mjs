@@ -41,6 +41,7 @@ try{
   const original=await disk();
   await startPython();node=await start(process.execPath,['server.js'],{PORT:String(nodePort),FACE_SERVICE_URL:`http://127.0.0.1:${pyPort}`},base+'/api/health');
   for(const route of ['face-reviews','photos/'+meta.photos[0]+'/faces','faces/missing/crop'])await request(route,undefined,401);
+  await request('regroup/preview',{},401);
   token=(await request('login',{password})).adminToken;
   await request('face-reviews',undefined,403,{'X-Admin-Request':'0'});
   const photo=await request('photos/'+meta.photos[0]+'/faces');
@@ -83,6 +84,17 @@ try{
   assert.deepEqual((await request('photos/'+meta.photos[0]+'/faces')).faces,photo.faces);
   assert.deepEqual((await disk()).merge_history,meta.old_merge_history);
   assert.deepEqual((await search()).matches,beforeSearch.matches);
+  const baseline=await disk();
+  const plan=await write('regroup/preview',{});
+  assert.deepEqual(await disk(),baseline);
+  assert(plan.protected>=1);
+  await write('regroup/apply',{token:plan.token});
+  const applied=await request('people');
+  assert.equal(applied.people.length,plan.after);
+  assert(applied.regroup.can_restore);
+  await write('regroup/restore',{});
+  const restored=await disk();
+  for(const key of ['people','photos','merge_history','aliases'])assert.deepEqual(restored[key],baseline[key]);
   console.log('PASS: real Node/Python auth, protected JPEG, read-only legacy IDs, review decisions, exclusion/revoke, one-face correction, global undo, revisions, idempotency/restart, old merge history/aliases, real selfie search unchanged after correction.');
   if(process.argv.includes('--serve')){
     console.log(JSON.stringify({fixtureURL:base+'/admin-people.html',password,data}));

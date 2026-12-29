@@ -117,4 +117,47 @@ class AdminAPITests(unittest.TestCase):
         with self.assertRaises(HTTPException):self.app.admin_reviews(limit=1000)
 
 
+    def test_regroup_preview_apply_restore(self):
+        app = self.app
+        photo = copy.deepcopy(app.state['photos'][self.photo_id]['faces'][0])
+        photo.pop('face_id')
+        photo['thumbnail'] = 'c.jpg'
+        add_photo(app.state, 'b', 'b', [dict(photo, embedding=[.8,.6])], threshold=.99)
+        original = copy.deepcopy(app.state)
+        req = app.VersionedRequest(revision=2, request_id='a'*16)
+        with patch.object(app, 'GROUP_THRESHOLD', .5), patch.object(app, 'GROUP_MARGIN', .06):
+            preview = app.preview_regroup(req)
+        self.assertEqual(app.state, original)
+        self.assertEqual((preview['before'], preview['after']), (3, 2))
+        self.assertNotIn('embedding', json.dumps(preview))
+        apply = app.RegroupApply(**req.model_dump(), token=preview['token'])
+        app.apply_regroup(apply)
+        self.assertTrue(app.apply_regroup(apply)['replayed'])
+        self.assertEqual(len(app.state['people']), 2)
+        app.state = json.loads(app.STATE_PATH.read_text())
+        self.assertTrue(app.regroup_info()['can_restore'])
+        app.restore_regroup(app.VersionedRequest(revision=3, request_id='b'*16))
+        for key in ('photos','people'):
+            self.assertEqual(app.state[key], original[key])
+
+    def test_regroup_protection_and_stale_requests(self):
+        app = self.app
+        pid = self.ids[0]
+        app.state['photos'][self.photo_id]['faces'][0]['manual_confirmed'] = True
+        req = app.VersionedRequest(revision=1, request_id='c'*16)
+        preview = app.preview_regroup(req)
+        self.assertEqual(preview['protected'], 1)
+        old = copy.deepcopy(app.state['people'][pid])
+        add_photo(app.state, 'b', 'b', [])
+        with self.assertRaises(HTTPException):
+            app.apply_regroup(app.RegroupApply(**req.model_dump(), token=preview['token']))
+        req.revision = 2
+        preview = app.preview_regroup(req)
+        app.apply_regroup(app.RegroupApply(**req.model_dump(), token=preview['token']))
+        self.assertEqual(app.state['people'][pid], old)
+        add_photo(app.state, 'c', 'c', [])
+        with self.assertRaises(HTTPException):
+            app.restore_regroup(app.VersionedRequest(revision=4, request_id='d'*16))
+        self.assertIn('c', app.state['photos'])
+
 if __name__=='__main__':unittest.main()

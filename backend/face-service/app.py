@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from core import atomic_json, empty_state, add_photo, similarity, merge_people, undo_merge, resolve_person
 from face_engine import EngineConfig, FaceEngine, persist_analysis
 from matching import MatchConfig
+from regroup import plan_groups, apply_groups, restore_groups
 from face_state import face_id, face_map, latest_operation, revision
 from reviews import (build_reviews, face_view, fingerprint, operation_history, reassign_faces,
                      resolve_review, revoke_constraint, undo_correction)
@@ -370,7 +371,7 @@ def lookup_snapshot():
 @app.get('/admin/people', dependencies=[Depends(require_admin)])
 def admin_people():
     with state_lock:
-        return {'ok': True, 'people': [{'id': pid, 'thumbnail': f'/api/face/thumbs/{p["thumbnail"]}',
+        return {'ok': True, 'regroup': regroup_info(), 'people': [{'id': pid, 'thumbnail': f'/api/face/thumbs/{p["thumbnail"]}',
                 'count': len(p['photo_ids']), 'merged': p.get('manually_merged', False),
                 'provisional': p.get('provisional', False)} for pid,p in state['people'].items() if p['photo_ids']],
                 'revision': revision(state), 'operations': operation_history(state),
@@ -577,3 +578,53 @@ def admin_face_crop(key: str):
             if candidate.is_file():
                 return FileResponse(candidate, media_type='image/jpeg', headers={'Cache-Control': 'no-store'})
     raise HTTPException(404, '沒有可用裁切，請查看原照片')
+
+
+# One bounded preview per single-worker service. Apply consumes exactly the
+# reviewed assignments, including random IDs and any matching tie breaks.
+regroup_preview = None
+
+
+def regroup_info():
+    enhanced = GROUP_MODE == 'enhanced'
+    return {'photos': len(state['photos']), 'mode': GROUP_MODE,
+            'threshold': MATCH_CONFIG.threshold if enhanced else GROUP_THRESHOLD,
+            'margin': MATCH_CONFIG.margin if enhanced else GROUP_MARGIN,
+            'can_restore': state.get('regroup_backup', {}).get('revision') == revision(state)}
+
+
+class RegroupApply(VersionedRequest):
+    token: str = Field(min_length=32, max_length=32)
+
+
+@app.post('/admin/regroup/preview', dependencies=[Depends(require_admin)])
+def preview_regroup(body: VersionedRequest):
+    global regroup_preview
+    with state_lock:
+        source = state
+        if body.revision != revision(source):
+            raise HTTPException(409, '人物已更新，請重新整理')
+    try:
+        plan, summary = plan_groups(source, GROUP_MODE, GROUP_THRESHOLD, GROUP_MARGIN, MATCH_CONFIG)
+    except ValueError as error:
+        raise HTTPException(409, str(error))
+    with state_lock:
+        if revision(state) != body.revision:
+            raise HTTPException(409, '分析期間人物已更新，請重新整理')
+        token = uuid.uuid4().hex
+        regroup_preview = (token, body.revision, plan)
+    return {'ok': True, 'token': token, **summary}
+
+
+@app.post('/admin/regroup/apply', dependencies=[Depends(require_admin)])
+def apply_regroup(body: RegroupApply):
+    def commit(updated):
+        if not regroup_preview or regroup_preview[:2] != (body.token, body.revision):
+            raise ValueError('預覽已失效，請重新預覽')
+        return apply_groups(updated, regroup_preview[2])
+    return mutate(body, 'regroup-apply', commit)
+
+
+@app.post('/admin/regroup/restore', dependencies=[Depends(require_admin)])
+def restore_regroup(body: VersionedRequest):
+    return mutate(body, 'regroup-restore', restore_groups)

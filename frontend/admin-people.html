@@ -6,6 +6,20 @@
 <section id="login" class="card login"><h2>新人管理登入</h2><form id="loginForm"><label for="password">管理密碼</label><input id="password" type="password" autocomplete="current-password" required><button id="loginBtn" class="blue" type="submit">登入</button></form><div class="note" style="margin-top:16px">第一次使用：在專案的 .env 設定 ADMIN_PASSWORD（至少 12 字元），再重新啟動 Node 與 Python。</div></section>
 <div id="status" class="status" role="status" aria-live="polite"></div>
 <section id="manager" hidden>
+<details class="card" id="regroup">
+  <summary>重新分群</summary>
+  <p id="groupConfig"></p>
+  <p class="note">使用目前服務的設定，保留人工整理過的群組。請等照片分析與回填完成再操作。只保留上次套用前的備份，索引再有變動後便無法還原。</p>
+  <div class="actions">
+    <button class="blue" id="groupPreview">預覽重新分群</button>
+    <button id="groupRestore" disabled>還原上次分群</button>
+  </div>
+  <p id="groupMessage" role="status"></p>
+  <div id="groupResult" hidden>
+    <div id="groupList"></div>
+    <div class="actions"><button id="groupCancel">取消</button><button class="blue" id="groupApply">套用重新分群</button></div>
+  </div>
+</details>
 <details class="card" id="moderation">
   <summary>照片牆審核</summary>
   <p>只有通過審核的照片會投影。撤下不影響賓客相簿。</p>
