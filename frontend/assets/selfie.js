@@ -1,3 +1,4 @@
+(() => {
 const $ = id => document.getElementById(id);
 let queryFile = null;
 let previewURL = null;
@@ -9,7 +10,7 @@ function selectQuery(file) {
   queryFile = file;
   $('search').disabled = !file;
   $('cancelSearch').hidden = true;
-  $('results').hidden = true;
+  if (!$('finder')) $('results').hidden = true;
   $('searchStatus').textContent = '';
   if (previewURL) URL.revokeObjectURL(previewURL);
   previewURL = file ? URL.createObjectURL(file) : null;
@@ -60,6 +61,11 @@ async function search() {
       if (!data.ok) break;
       const quality = data.qualityLimited ? ' 自拍較模糊或細節不足，換清楚正面照可能找到更多照片。' : '';
       const partial = data.queryPartial ? ' 本次僅完成部分偵測，可換較小的單人照再試。' : '';
+      if (window.showSelfieAlbum) {
+        window.showSelfieAlbum(data.matches,queryFile,quality+partial);
+        selectQuery(null);
+        return;
+      }
       renderPhotos(data.matches, `找到 ${data.matches.length} 張可能有你的照片`, '結果依相似度排列，請確認是否為本人。' + quality + partial);
       $('searchStatus').textContent = '搜尋完成；補傳照片分析完成後，可以再搜尋一次。';
       $('results').scrollIntoView({ behavior: scrollBehavior() });
@@ -84,3 +90,5 @@ $('camera').onchange = () => selectQuery($('camera').files[0]);
 $('cancelSearch').onclick = () => searchController?.abort();
 $('search').onclick = search;
 window.addEventListener('pagehide', () => searchController?.abort());
+document.getElementById('finder')?.addEventListener('close',()=>{selectQuery(null);$('selfie').value=$('camera').value='';});
+})();

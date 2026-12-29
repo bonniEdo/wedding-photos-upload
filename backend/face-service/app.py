@@ -199,9 +199,27 @@ def health():
 
 @app.get('/people')
 def people():
+    # Writers replace the index atomically. Read one consistent snapshot
+    # outside the ingestion lock, including any recent manual corrections.
     with state_lock:
-        return {'ok': True, 'people': [{'id': pid, 'thumbnail': f'/api/face/thumbs/{p["thumbnail"]}',
-                 'count': len(p['photo_ids'])} for pid,p in state['people'].items() if p['photo_ids']]}
+        source = state
+    return constellation(source)
+
+
+def constellation(source):
+    from collections import Counter
+    from itertools import combinations
+    people = [{'id': pid, 'thumbnail': f'/api/face/thumbs/{p["thumbnail"]}',
+               'count': len(p['photo_ids'])}
+              for pid, p in source['people'].items() if p['photo_ids']]
+    visible = {p['id'] for p in people}
+    counts = Counter()
+    for photo in source['photos'].values():
+        members = {face['person_id'] for face in photo['faces']} & visible
+        counts.update(combinations(sorted(members), 2))
+    return {'ok': True, 'people': people,
+            'connections': [[a, b, n] for (a, b), n in counts.most_common()]}
+
 
 @app.get('/people/{person_id}/portrait')
 def portrait(person_id: str):

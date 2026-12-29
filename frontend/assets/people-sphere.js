@@ -1,352 +1,107 @@
-/* Interactive wedding galaxy. */
-(function () {
-  const el = id => document.getElementById(id);
-  const sphere = el('sphere');
-  const canvas = el('connections');
-  const ctx = canvas.getContext('2d');
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const TAU = Math.PI * 2;
-  let nodes = [], selected = null, hovered = null, listMode = false;
-  let width = 0, height = 0, yaw = 0, pitch = 0;
-  let targetYaw = yaw, targetPitch = pitch, zoom = 1, targetZoom = 1;
-  let autoRotate = !reducedMotion.matches, dragging = false, moved = false;
-  let lastTime = 0, frame = 0, visible = true, interactionTime = 0;
-  let onSelect = () => {}, photoURL = null;
-  const pointers = new Map();
-  let lastPinch = 0, velocityX = 0, velocityY = 0, lastMove = 0;
-  function stopMomentum() { velocityX = velocityY = 0; }
-  function coasting() { return Math.abs(velocityX)+Math.abs(velocityY) > .00004; }
-  const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
-  const compact = matchMedia('(max-width: 800px), (pointer: coarse)');
-  let scene, focusProgress = 0;
-  let connected=false;
-  function drawConnection(focus) {
-    if (!ctx || (!focus && !connected)) return;
-    ctx.clearRect(0,0,width,height);
-    connected=!!focus;
-    if (!focus) return;
-    const cx=width/2, cy=height*.47;
-    const dx=focus.x-cx, dy=focus.y-cy;
-    const length=Math.hypot(dx,dy), ux=dx/length, uy=dy/length;
-    const start=scene.core/2+4;
-    const end=length-focus.r*(.65+.35*focusProgress);
-    const mid=(start+end)/2;
-    ctx.strokeStyle='#ffdc98';
-    ctx.lineWidth=1.35;
-    ctx.shadowColor='#ffc961';
-    ctx.shadowBlur=7;
-    ctx.beginPath();
-    ctx.moveTo(cx+ux*start,cy+uy*start);
-    ctx.bezierCurveTo(cx+ux*mid-uy*12,cy+uy*mid+ux*12,
-      cx+ux*mid+uy*12,cy+uy*mid-ux*12,cx+ux*end,cy+uy*end);
-    ctx.stroke();
-    ctx.fillStyle='#fff2cf';
-    ctx.beginPath();
-    ctx.arc(cx+ux*start,cy+uy*start,2.6,0,TAU);
-    ctx.fill();
-  }
-  function sizeScene() {
-    if (sphere.hidden) return;
-    width=sphere.clientWidth; height=sphere.clientHeight;
-    if (!width || !height) return;
-    scene=galaxyLayout(width,height,nodes.length);
-    for(const node of nodes) node.dx=node.dy=0;
-    sphere.style.setProperty('--core',scene.core+'px');
-    sphere.style.setProperty('--globe',Math.min(width*.97,height*.89)+'px');
-    const dpr=Math.min(devicePixelRatio||1,2);
-    canvas.width=Math.round(width*dpr);
-    canvas.height=Math.round(height*dpr);
-    ctx?.setTransform(dpr,0,0,dpr,0,0);
-    wake();
-  }
+const $=id=>document.getElementById(id);
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+function path(svg,x,y,u,v,weight=1) {
+  const line=document.createElementNS(svg.namespaceURI,'path');
+  const bend=Math.min(26,Math.hypot(x-u,y-v)*.1);
+  line.setAttribute('d','M'+x+' '+y+' Q'+((x+u)/2+bend)+' '+((y+v)/2-bend)+' '+u+' '+v);
+  line.style.strokeWidth=Math.min(1.8,.65+Math.log2(weight)*.28);
+  svg.append(line);
+}
 
-  function place(node, focus) {
-    const {button,person,depth=1}=node;
-    const focused=node===focus;
-    const active=focused || person.id===hovered;
-    if(button.hidden) button.hidden=false;
-    button.classList.toggle('portrait',focused);
-    button.classList.toggle('active',active);
-    button.classList.toggle('distant',depth<.58);
-    if(focused) {
-      const d=Math.round(node.r*2*(.65+.35*focusProgress));
-      button.style.setProperty('--portrait-size',d+'px');
-      button.style.transform='translate3d('+Math.round(node.x-d/2)+'px,'+Math.round(node.y-d/2)+'px,0)';
-    } else {
-      button.style.transform='translate3d('+(node.x-72)+'px,'+(node.y-72)+'px,0) scale('+node.r/72+')';
-    }
-    button.style.zIndex=active?'1800':String(1000+Math.round(depth*20));
-    node.image.style.opacity=active?'1':((.42+.58*depth)*(selected ? .83 : 1)).toFixed(2);
+// The star field is one composited layer. No graph traversal or layout during a drag.
+const sky=$('sky'), map=$('map'), pointers=new Map();
+let x=0,y=0,scale=1,vx=0,vy=0,frame=0,last=0,moved=false;
+function paint(){
+  const w=sky.clientWidth,h=sky.clientHeight;
+  x=Math.max(-w*(scale-.65)/2,Math.min(x,w*(scale-.65)/2));
+  y=Math.max(-h*(scale-.65)/2,Math.min(y,h*(scale-.65)/2));
+  map.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+scale+')';
+}
+function stop(){
+  cancelAnimationFrame(frame);
+  vx=vy=0;
+  pointers.clear();
+}
+function resetMap(){
+  stop();
+  x=y=0; scale=1; moved=false;
+  paint();
+}
+function coast(now){
+  const dt=Math.min(40,now-last);
+  last=now;
+  const decay=Math.exp(-dt/210);
+  x+=vx*210*(1-decay); y+=vy*210*(1-decay);
+  vx*=decay; vy*=decay;
+  paint();
+  if(!reduced.matches && Math.hypot(vx,vy)>.015) frame=requestAnimationFrame(coast);
+}
+function zoomBy(factor){
+  scale=Math.min(4,Math.max(1,scale*factor));
+  paint();
+}
+sky.onpointerdown=e=>{
+  if(e.button!==0)return;
+  if(!pointers.size){stop(); moved=false;}
+  pointers.set(e.pointerId,e);
+  last=e.timeStamp;
+};
+sky.onpointermove=e=>{
+  const prev=pointers.get(e.pointerId);
+  if(!prev)return;
+  const dx=e.clientX-prev.clientX,dy=e.clientY-prev.clientY;
+  if(!moved && Math.hypot(dx,dy)<4)return;
+  moved=true;
+  sky.setPointerCapture(e.pointerId);
+  const other=[...pointers.values()].find(p=>p.pointerId!==e.pointerId);
+  if(other){
+    const dist=p=>Math.hypot(p.clientX-other.clientX,p.clientY-other.clientY);
+    zoomBy(dist(e)/Math.max(1,dist(prev)));
+    vx=vy=0;
+  }else{
+    const dt=Math.max(8,e.timeStamp-last);
+    vx=.5*(vx+dx/dt); vy=.5*(vy+dy/dt);
+    x+=dx;y+=dy;paint();
   }
-
-  function draw(time) {
-    frame = 0;
-    if (document.hidden || !visible || listMode) { lastTime = 0; return; }
-    // Limit idle animation on touch devices; keep direct gestures responsive.
-    if (compact.matches && !dragging && time-interactionTime>1600 && time-lastTime<32) {
-      wake();
-      return;
-    }
-    const dt = lastTime ? Math.min(time-lastTime, 50) : 16;
-    lastTime = time;
-    if (!dragging && coasting()) {
-      const decay=Math.exp(-dt/245);
-      targetYaw+=velocityX*245*(1-decay);
-      targetPitch+=velocityY*245*(1-decay);
-      velocityX*=decay;
-      velocityY*=decay;
-      if (!coasting()) stopMomentum();
-    }
-    const ease = reducedMotion.matches ? 1 : 1-Math.exp(-dt/(dragging?36:90));
-    if (autoRotate && !dragging && !selected && !hovered && time-interactionTime > 1600) targetYaw += dt*.000055;
-    yaw += (targetYaw-yaw)*ease; pitch += (targetPitch-pitch)*ease; zoom += (targetZoom-zoom)*ease;
-
-    if(selected) focusProgress=reducedMotion.matches?1:Math.min(1,focusProgress+dt/280);
-    const n=nodes.length;
-    if (!scene) return;
-    const focus=selected ? nodes.find(node=>node.person.id===selected) : null;
-    scene.layout(nodes,yaw,pitch,zoom,focus,dt);
-    for(const node of nodes) place(node,focus);
-    drawConnection(focus);
-    const settling=Math.abs(targetYaw-yaw)+Math.abs(targetPitch-pitch)+Math.abs(targetZoom-zoom)>.0001;
-    if ((autoRotate && n && !selected && !hovered) || settling || dragging || coasting() || (selected && focusProgress<1)) wake();
+  pointers.set(e.pointerId,e);
+  last=e.timeStamp;
+};
+window.addEventListener('pointerup',e=>{
+  if(!pointers.delete(e.pointerId)||pointers.size)return;
+  if(!reduced.matches && moved && e.timeStamp-last<80) {
+    last=performance.now();
+    frame=requestAnimationFrame(coast);
   }
-
-  function wake() { if (!frame && !document.hidden && visible && !listMode) frame = requestAnimationFrame(draw); }
-  let portraitImage = null;
-  function clearPortrait() {
-    if (!portraitImage) return;
-    portraitImage.remove();
-    portraitImage.removeAttribute('src');
-    portraitImage = null;
+});
+window.addEventListener('pointercancel',stop);
+sky.addEventListener('click',e=>{
+  if(moved && e.detail) e.stopPropagation();
+},true);
+sky.addEventListener('wheel',e=>{
+  if(!e.ctrlKey && !e.metaKey)return;
+  e.preventDefault();
+  zoomBy(Math.exp(-e.deltaY*.005));
+},{passive:false});
+sky.onkeydown=e=>{
+  const keys={ArrowRight:[-36,0],ArrowLeft:[36,0],ArrowUp:[0,36],ArrowDown:[0,-36]};
+  if(keys[e.key]){
+    e.preventDefault();
+    x+=keys[e.key][0];y+=keys[e.key][1];paint();
   }
-  async function loadPortrait(node) {
-    clearPortrait();
-    const image = new Image();
-    portraitImage = image;
-    image.alt = '';
-    image.className = 'portrait-detail';
-    image.src = WeddingAPI.url('/api/face/people/'+encodeURIComponent(node.person.id)+'/portrait');
-    try {
-      await image.decode();
-      if (portraitImage !== image || image.naturalWidth <= 160) return;
-      node.button.querySelector('.avatar-wrap').append(image);
-    } catch {
-      // A cancelled request or unavailable crop leaves the thumbnail in place.
-    }
+  if(['+','=','-'].includes(e.key)) zoomBy(e.key==='-'?.8:1.25);
+};
+function drawStars(graph){
+  $('lines').replaceChildren();
+  $('stars').replaceChildren();
+  for(const {a,b,count} of graph.edges) path($('lines'),a.x,a.y,b.x,b.y,count);
+  for(const [i,s] of graph.stars.entries()){
+    const button=document.createElement('button');
+    button.className='star';
+    button.style.left=s.x+'px';button.style.top=s.y+'px';
+    button.style.setProperty('--size',Math.min(sky.clientWidth<600?7:11,2+Math.log2(s.person.count+1)*1.15)+'px');
+    button.style.animationDelay=-(i%13)*.37+'s';
+    button.setAttribute('aria-label','第 '+(i+1)+' 位賓客，'+s.person.count+' 張照片');
+    button.onclick=()=>selectStar(s.person.id);
+    $('stars').append(button);
   }
-  function reset() {
-    clearPortrait();
-    stopMomentum();
-    selected = null; hovered = null; targetZoom = 1;
-    sphere.parentElement.classList.remove('is-focused');
-    el('focusCard').hidden = true;
-    for (const node of nodes) node.button.setAttribute('aria-pressed', 'false');
-    interactionTime = performance.now(); wake();
-  }
-  function focus(id) {
-    if (listMode) return;
-    const node = nodes.find(n => n.person.id === id);
-    if (!node) return;
-    stopMomentum();
-    selected = id; hovered = null;
-    loadPortrait(node);
-    sphere.parentElement.classList.add('is-focused');
-    focusProgress=reducedMotion.matches?1:0;
-    targetYaw=yaw; targetPitch=pitch;
-    el('focusCard').hidden = false;
-    el('focusCount').textContent = `${node.person.count} 張照片`;
-    for (const n of nodes) n.button.setAttribute('aria-pressed', String(n === node));
-    wake();
-  }
-  function render(people) {
-    const previousSelected = selected;
-    nodes = [];
-    const fragment = document.createDocumentFragment();
-    people.forEach((person, index) => {
-      const button = document.createElement('button');
-      button.type = 'button'; button.className = 'sphere-person'; button.dataset.id = person.id;
-      button.setAttribute('aria-label', `聚焦第 ${index+1} 個人物，${person.count} 張照片`);
-      button.setAttribute('aria-pressed', 'false');
-      const wrap = document.createElement('span'); wrap.className = 'avatar-wrap';
-      const img = document.createElement('img'); img.loading="lazy"; img.src = WeddingAPI.url(person.thumbnail); img.alt = '人物大頭照'; img.draggable = false;
-      img.onerror = () => button.classList.add('broken');
-      const fallback = document.createElement('span'); fallback.className = 'avatar-fallback'; fallback.textContent = '✧'; fallback.setAttribute('aria-hidden', 'true');
-      img.decoding='async';
-      wrap.append(img, fallback);
-      const count = document.createElement('span'); count.className = 'count'; count.textContent = `${person.count} 張`;
-      button.append(wrap, count);
-      button.addEventListener('pointerenter', event => { if (event.pointerType === 'touch' || coasting() || dragging || selected || listMode) return; hovered = person.id; wake(); });
-      button.addEventListener('pointerleave', () => { if (hovered === person.id) { hovered = null; interactionTime = performance.now(); wake(); } });
-      button.addEventListener('focus', () => { if (!selected && !listMode) { hovered = person.id; wake(); } });
-      button.addEventListener('blur', () => { if (hovered === person.id) { hovered = null; wake(); } });
-      button.addEventListener('click', event => { if (!listMode && moved && event.detail !== 0) return; if (listMode) onSelect(person.id); else focus(person.id); });
-      nodes.push({person,index,button,count,image:img});
-      fragment.append(button);
-    });
-    el('spherePeople').replaceChildren(); el('people').replaceChildren();
-    (listMode ? el('people') : el('spherePeople')).append(fragment);
-    nodes.forEach(applyNodeView);
-
-    el('personTotal').textContent = people.length ? `${people.length} 位相遇的人` : '';
-    sphere.classList.toggle('has-empty', !people.length);
-    hovered = null;
-    if (!listMode && previousSelected && people.some(p => p.id === previousSelected)) focus(previousSelected); else reset();
-    sizeScene();
-  }
-  function applyNodeView(node) {
-    node.button.classList.toggle('sphere-person', !listMode);
-    node.button.classList.toggle('person', listMode);
-    node.button.classList.remove('active','portrait');
-    node.button.removeAttribute('style');
-    node.button.setAttribute('aria-label', listMode ? `查看人物相簿，${node.person.count} 張照片` : `聚焦第 ${node.index+1} 個人物，${node.person.count} 張照片`);
-    node.image.style.removeProperty('opacity');
-    node.button.hidden=!listMode;
-    if (listMode) {
-      node.button.style.transformOrigin = '50% 33px';
-      node.count.style.fontSize = '11px'; node.count.style.lineHeight = '14px';
-    }
-  }
-  function setList(value) {
-    if (value===listMode) return;
-    reset();
-    cancelAnimationFrame(frame);
-    frame=lastTime=0;
-    targetYaw=yaw; targetPitch=pitch; zoom=1;
-    pointers.clear(); dragging=moved=false;
-    sphere.classList.remove('dragging');
-    listMode=value;
-    sphere.hidden=value;
-    el('listPanel').hidden=!value;
-    el('listView').textContent=value?'相遇星球':'人物列表';
-    el('listView').setAttribute('aria-pressed',String(value));
-    el('sceneTitle').textContent=value?'人物列表':'相遇星球';
-    const destination=value?el('people'):el('spherePeople');
-    const fragment=document.createDocumentFragment();
-    for(const node of nodes) {
-      applyNodeView(node);
-      fragment.append(node.button);
-    }
-    destination.append(fragment);
-    sizeScene();
-    if(!reducedMotion.matches) destination.animate([{opacity:0},{opacity:1}],{duration:260});
-  }
-
-  function rotate(dx, dy) {
-    if (!dragging) stopMomentum();
-    if (listMode) return;
-    if (selected) reset();
-    hovered = null; targetYaw += dx; targetPitch += dy;
-    interactionTime = performance.now(); wake();
-  }
-  function changeZoom(amount) { stopMomentum(); targetZoom = clamp(targetZoom+amount, .65, 1.7); interactionTime = performance.now(); wake(); }
-
-  sphere.addEventListener('wheel', event => {
-    event.preventDefault();
-    if (event.ctrlKey) changeZoom(-event.deltaY*.005);
-    else {
-      const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
-      rotate(clamp(event.deltaX*units,-200,200)*.0035, clamp(event.deltaY*units,-200,200)*.0035);
-    }
-  }, {passive:false});
-  let lastScroll = window.scrollY;
-  window.addEventListener('scroll', () => {
-    const delta = window.scrollY-lastScroll; lastScroll = window.scrollY;
-    if (visible && !listMode && !selected) rotate(0, delta*.0025);
-  }, {passive:true});
-  sphere.addEventListener('pointerdown', event => {
-    if (listMode || event.button !== 0 || event.target.closest('#couplePhoto, a')) return;
-    stopMomentum();
-    lastMove=event.timeStamp;
-    pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
-    moved=pointers.size>1;
-    dragging=true;
-    lastPinch=0;
-    sphere.classList.add('dragging');
-    interactionTime=performance.now();
-    wake();
-  });
-  sphere.addEventListener('pointermove', event => {
-    const previous = pointers.get(event.pointerId);
-    if (!previous) return;
-    const dx = event.clientX-previous.x, dy = event.clientY-previous.y;
-    // Measure the total distance from pointerdown, including very slow drags.
-    if (!moved && Math.hypot(dx,dy)<4) return;
-    moved=true;
-    if (!sphere.hasPointerCapture(event.pointerId)) sphere.setPointerCapture(event.pointerId);
-    pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
-    if (pointers.size === 2) {
-      const [a,b] = [...pointers.values()];
-      const distance = Math.hypot(a.x-b.x,a.y-b.y);
-      if (lastPinch) changeZoom((distance-lastPinch)*.006);
-      lastPinch = distance;
-    } else if (pointers.size===1) {
-      const elapsed=Math.max(8,event.timeStamp-lastMove);
-      const x=dx*.006, y=-dy*.005;
-      rotate(x,y);
-      const blend=1-Math.exp(-elapsed/35);
-      velocityX+=(clamp(x/elapsed,-.004,.004)-velocityX)*blend;
-      velocityY+=(clamp(y/elapsed,-.004,.004)-velocityY)*blend;
-    }
-    lastMove=event.timeStamp;
-  });
-  function endPointer(event) {
-    if (!pointers.delete(event.pointerId)) return;
-    lastPinch=0;
-    if (sphere.hasPointerCapture(event.pointerId)) sphere.releasePointerCapture(event.pointerId);
-    dragging = pointers.size > 0;
-    if (dragging || event.type==='pointercancel' || reducedMotion.matches || event.timeStamp-lastMove>75) stopMomentum();
-    sphere.classList.toggle('dragging',dragging);
-    interactionTime=performance.now();
-    wake();
-  }
-  window.addEventListener('pointerup', endPointer);
-  window.addEventListener('pointercancel', endPointer);
-  sphere.addEventListener('keydown', event => {
-    const actions = {ArrowLeft:()=>rotate(-.15,0), ArrowRight:()=>rotate(.15,0), ArrowUp:()=>rotate(0,-.12), ArrowDown:()=>rotate(0,.12), '+':()=>changeZoom(.15), '=':()=>changeZoom(.15), '-':()=>changeZoom(-.15)};
-    if (actions[event.key]) { event.preventDefault(); actions[event.key](); }
-  });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape' && (selected || event.target.closest('.universe'))) { reset(); sphere.focus({preventScroll:true}); } });
-  el('listView').onclick = () => {
-    setList(!listMode);
-    const url = new URL(location.href);
-    if (listMode) url.searchParams.set('view', 'list');
-    else url.searchParams.delete('view');
-    history.replaceState(history.state, '', url);
-  };
-  el('closeFocus').onclick = () => { reset(); sphere.focus({preventScroll:true}); };
-  el('openAlbum').onclick = () => { if (selected) onSelect(selected); };
-  reducedMotion.addEventListener('change', () => { autoRotate = !reducedMotion.matches; if (reducedMotion.matches) { stopMomentum(); } wake(); });
-
-  function coupleError(message = '') {
-    el('coupleStatus').textContent = message;
-    el('coupleStatus').hidden = !message;
-  }
-  function showCouple(url) {
-    const img = el('coupleImage');
-    img.onload = () => { img.hidden = false; el('couplePlaceholder').hidden = true; coupleError(); };
-    img.onerror = () => { img.hidden = true; el('couplePlaceholder').hidden = false; coupleError('這張照片無法顯示，請選擇 JPG、PNG 或 WebP 照片。'); };
-    img.src = url;
-  }
-  if (window.WEDDING_CONFIG?.COUPLE_PHOTO_URL) {
-    try { showCouple(new URL(window.WEDDING_CONFIG.COUPLE_PHOTO_URL, location.href).href); }
-    catch { coupleError('中央合照網址無法使用，可點選照片框更換圖片。'); }
-  }
-  el('couplePhoto').onclick = () => el('coupleFile').click();
-  el('coupleFile').onchange = () => {
-    const file = el('coupleFile').files[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/') || file.size > 25*1024*1024) { coupleError('請選擇 25 MB 以內的圖片。'); return; }
-    if (photoURL) URL.revokeObjectURL(photoURL);
-    photoURL = URL.createObjectURL(file); showCouple(photoURL);
-    coupleError();
-    el('coupleFile').value = '';
-  };
-  window.addEventListener('pagehide', () => { if (photoURL) URL.revokeObjectURL(photoURL); });
-  document.addEventListener('visibilitychange', () => { lastTime = 0; wake(); });
-  new ResizeObserver(sizeScene).observe(sphere);
-  new IntersectionObserver(entries => { visible = entries[0].isIntersecting; if (visible) wake(); }, {rootMargin:'100px'}).observe(sphere);
-  window.WeddingSphere = Object.freeze({render, focus, reset, onSelect(callback) { onSelect = callback; }});
-  if (new URLSearchParams(location.search).get('view') === 'list') setList(true);
-  else sizeScene();
-})();
+}

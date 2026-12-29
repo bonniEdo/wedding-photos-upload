@@ -18,6 +18,13 @@ from search_index import SearchCache
 
 
 class AdminAPITests(unittest.TestCase):
+    def test_constellation_counts_distinct_shared_photos(self):
+        people = {pid: {'thumbnail': pid, 'photo_ids': ['one']} for pid in 'abcd'}
+        photos = {key: {'faces': [{'person_id': pid} for pid in ids]}
+                  for key, ids in [('one', 'aabx'), ('two', 'abc'), ('three', 'd')]}
+        result = self.app.constellation({'people': people, 'photos': photos})
+        self.assertEqual(result['connections'], [['a', 'b', 2], ['a', 'c', 1], ['b', 'c', 1]])
+
     @classmethod
     def setUpClass(cls):
         cls.directory=tempfile.TemporaryDirectory(); cls.root=Path(cls.directory.name)
