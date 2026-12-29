@@ -46,3 +46,26 @@ const afterResume=star.px;
 element.inert=true;
 ctx.idleTick(4170);
 assert.equal(star.px,afterResume);
+
+// A fading guest still reserves space until the transition finishes.
+ctx.guests=Array.from({length:8},(_,id)=>({
+  person:{id,thumbnail:'thumb'},px:75+id*100,py:65,depth:.5,
+  button:{firstChild:{naturalWidth:128,remove(){}},style:{setProperty(){}},
+    classList:{add(){},remove(){}}}
+}));
+const previews=vm.runInContext('orbit={stars:guests};previews',ctx);
+for(let i=1;i<=6;i++){
+  ctx.previewGuest(i*1000);
+  assert.equal(previews.size,i);
+}
+ctx.previewGuest(8000);
+ctx.checkPreviews(8300);
+assert.equal(previews.size,6);
+ctx.checkPreviews(8500);
+assert.equal(previews.size,5);
+ctx.previewGuest(8600);
+assert.equal(previews.size,6);
+const [first,second]=previews.keys();
+second.px=first.px;
+ctx.checkPreviews(8700);
+assert.equal(previews.has(second),false);

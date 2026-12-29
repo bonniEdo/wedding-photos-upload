@@ -36,35 +36,78 @@ function project(axis,s){
 }
 
 const idleDelay=4000;
-let resumeAt=0,previousTick=0,nextPreview=0,preview=null,previousGuest;
-function hidePreview(){
-  if(!preview)return;
-  preview.button.classList.remove('previewing');
-  preview=null;
+let resumeAt=0,previousTick=0,nextPreview=0,previousGuest,loadingGuest;
+const previews=new Map();
+const fadeTime=450;
+function portraitSize(){
+  return Math.min(52,Math.max(36,width*.04));
+}
+function bounds(s){
+  return {x:(s.px-width/2)*scale,y:(s.py-height/2)*scale,
+    r:portraitSize()*(1+.28*s.depth)/2+2};
+}
+function clearance({x,y,r},others){
+  const center=width<700?54:80;
+  let gap=Math.min(width/2-Math.abs(x),height/2-Math.abs(y),Math.hypot(x,y)-center)-r;
+  for(const other of others)gap=Math.min(gap,Math.hypot(x-other.x,y-other.y)-r-other.r);
+  return gap;
+}
+function retire(s,now){
+  s.button.classList.remove('previewing');
+  previews.set(s,now+fadeTime);
+  previousGuest=s.person.id;
+}
+// Keep fading portraits in the collision check. A fast swipe can close
+// the gap faster than a CSS fade, so remove the obstructed image then.
+function checkPreviews(now){
+  const occupied=[];
+  for(const [s,until] of previews){
+    const box=bounds(s);
+    const gap=clearance(box,occupied);
+    if(now>=until || gap<3){
+      s.button.classList.remove('previewing');
+      if(gap<3)s.button.firstChild?.remove();
+      previews.delete(s);
+      continue;
+    }
+    if(until===Infinity && gap<11)retire(s,now);
+    s.button.style.setProperty('--preview-size',portraitSize()/scale+'px');
+    occupied.push(box);
+  }
 }
 function previewGuest(now){
-  hidePreview();
-  const candidates=orbit.stars.filter(s=>{
-    const x=(s.px-width/2)*scale,y=(s.py-height/2)*scale;
-    return s.depth>0 && s.person.thumbnail && Math.abs(x)<width/2-38 &&
-      Math.abs(y)<height/2-38 && Math.hypot(x,y)>100;
-  });
+  nextPreview=now+300;
+  const occupied=Array.from(previews.keys(),bounds);
+  const candidates=orbit.stars.filter(s=>s.person.thumbnail && !s.failed &&
+    !previews.has(s) && clearance(bounds(s),occupied)>16);
   const fresh=candidates.filter(s=>s.person.id!==previousGuest);
   const pool=fresh.length?fresh:candidates;
-  nextPreview=now+5500;
-  if(!pool.length){nextPreview=now+1000;return;}
-  preview=pool[Math.floor(Math.random()*pool.length)];
-  previousGuest=preview.person.id;
-  const button=preview.button;
-  button.style.setProperty("--preview-size",Math.min(52,Math.max(36,width*.04))/scale+"px");
+  if(!pool.length)return;
+  if(previews.size===6){
+    if([...previews.values()].every(t=>t===Infinity)){
+      retire(previews.keys().next().value,now);
+      nextPreview=now+fadeTime;
+    }
+    return;
+  }
+  const front=pool.filter(s=>s.depth>0);
+  const choices=front.length?front:pool;
+  const s=pool.includes(loadingGuest)?loadingGuest:choices[Math.floor(Math.random()*choices.length)];
+  const button=s.button;
   if(!button.firstChild){
     const img=document.createElement('img');
     img.alt='';img.draggable=false;
-    img.onload=()=>{if(preview?.button===button)button.classList.add('previewing');};
-    img.onerror=()=>img.remove();
-    img.src=WeddingAPI.url(preview.person.thumbnail);
+    img.onerror=()=>{s.failed=true;img.remove();};
+    img.src=WeddingAPI.url(s.person.thumbnail);
     button.append(img);
-  }else if(button.firstChild.naturalWidth)button.classList.add('previewing');
+  }
+  // Start each fade on a separate tick even if several downloads finish together.
+  if(!button.firstChild.naturalWidth){loadingGuest=s;nextPreview=now+100;return;}
+  loadingGuest=null;
+  previews.set(s,Infinity);
+  button.style.setProperty('--preview-size',portraitSize()/scale+'px');
+  button.classList.add('previewing');
+  nextPreview=now+(previews.size===6?1200:500)+Math.random()*350;
 }
 function idleTick(now){
   requestAnimationFrame(idleTick);
@@ -76,7 +119,7 @@ function idleTick(now){
   turn(axes[0],axes[2],dt*2*Math.PI/120000);
   paint();
   if(now>=nextPreview)previewGuest(now);
-  else if(preview && now>nextPreview-1800)hidePreview();
+
 }
 function paint(){
   if(!orbit)return;
@@ -89,6 +132,7 @@ function paint(){
     s.button.style.opacity=.76+.24*depth;
     s.button.style.zIndex=Math.round(100+depth*100);
   }
+  if(previews.size)checkPreviews(performance.now());
   for(const {a,b,line} of orbit.edges)positionLine(line,a.px,a.py,b.px,b.py);
 }
 function schedulePaint(){
@@ -128,7 +172,6 @@ surface.onpointermove=e=>{
   if(!prev)return;
   const dx=e.clientX-prev.clientX,dy=e.clientY-prev.clientY;
   if(!moved && Math.hypot(dx,dy)<4)return;
-  hidePreview();
   moved=true;
   surface.setPointerCapture(e.pointerId);
   const other=[...pointers.values()].find(p=>p.pointerId!==e.pointerId);
@@ -147,7 +190,6 @@ surface.onpointermove=e=>{
 window.addEventListener('pointerup',e=>{
   if(!pointers.delete(e.pointerId)||pointers.size)return;
   resumeAt=performance.now()+idleDelay;
-  hidePreview();
   if(!reduced.matches && moved && e.timeStamp-last<80) {
     last=performance.now();
     frame=requestAnimationFrame(coast);
@@ -160,7 +202,6 @@ surface.addEventListener('click',e=>{
 surface.addEventListener('wheel',e=>{
   if(sky.inert || pointers.size)return;
   stop();
-  hidePreview();
   if(e.ctrlKey || e.metaKey){
     e.preventDefault();
     zoomBy(Math.exp(-e.deltaY*.005));
@@ -174,7 +215,7 @@ surface.addEventListener('wheel',e=>{
 surface.onkeydown=e=>{
   if(sky.inert)return;
   const keys={ArrowRight:[-36,0],ArrowLeft:[36,0],ArrowUp:[0,36],ArrowDown:[0,-36]};
-  if(keys[e.key] || ['+','=','-'].includes(e.key)){stop();hidePreview();}
+  if(keys[e.key] || ['+','=','-'].includes(e.key)){stop();}
   if(keys[e.key]){
     e.preventDefault();
     rotate(...keys[e.key]);paint();
@@ -182,7 +223,9 @@ surface.onkeydown=e=>{
   if(['+','=','-'].includes(e.key)) zoomBy(e.key==='-'?.8:1.25);
 };
 function drawStars(graph){
-  hidePreview();
+  previews.clear();
+  loadingGuest=null;
+  nextPreview=0;
   $('lines').replaceChildren();
   $('stars').replaceChildren();
   orbit=graph;
