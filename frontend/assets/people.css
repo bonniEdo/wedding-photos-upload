@@ -77,3 +77,21 @@
   .focus-card .album-button { padding-top:7px; font-size:13px; }
   .focus-card .focus-close { width:44px; height:44px; }
 }
+
+.scene-caption { color:var(--gold); }
+.vertical-caption, .scene-status { color:#b5cce9; }
+.live-dot { background:var(--glint); box-shadow:0 0 10px #ffc775ab; }
+.core-halo { border-color:#f7cd8273; box-shadow:0 0 38px #ffcd7940,inset 0 0 18px #ffcb711f; }
+.couple-photo {
+  background:radial-gradient(circle at 35% 18%,#756043,#213e72 39%,#0b204b 82%);
+  color:var(--glint);
+  box-shadow:0 0 0 3px #112d5c,0 0 0 4px #dcaf72c4,0 0 22px #f4c26a54;
+}
+.sphere-person .avatar-wrap, .person .avatar-wrap {
+  border-color:#bcdcffba;
+  background:linear-gradient(145deg,#87b0df99,#123675 65%);
+}
+.sphere-person.active .avatar-wrap,.sphere-person:hover .avatar-wrap { border-color:var(--gold); }
+.sphere-person.portrait .avatar-wrap { background:#102956; border-color:var(--glint); }
+.focus-card { background:linear-gradient(135deg,#193e78fa,#0b204af7); border-color:#eac38970; }
+.focus-card>p:not(.eyebrow), .album-button { color:var(--blue); }

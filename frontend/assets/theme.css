@@ -1,0 +1,25 @@
+/* Shared wedding palette and backdrop */
+:root {
+  color-scheme:dark;
+  --bg: #0b1c42;
+  --ink: #fff9ef;
+  --gold: #f6d79c;
+  --muted: #c8dbf4;
+  --blue: #e2edff;
+  --line: #b2d5ff40;
+  --surface: #102d60df;
+  --orbit: #ecc28350;
+  --thread: #b6d8ff;
+  --glint: #fff0bf;
+}
+body { isolation:isolate; color:var(--ink); }
+html { background:var(--bg); }
+body::before {
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:
+    url("gallery-stars.svg") center top / 410px 330px repeat,
+    radial-gradient(ellipse at 49% 51%, #326ac580, transparent 53%),
+    radial-gradient(ellipse at 8% 77%, #2576b54a, transparent 52%),
+    radial-gradient(ellipse at 94% 30%, #524caa3b, transparent 55%),
+    linear-gradient(145deg, #091a3e, #123675 48%, #102859 75%, var(--bg));
+}

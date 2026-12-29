@@ -4,6 +4,9 @@
   const sphere = el('sphere');
   const canvas = el('connections');
   const ctx = canvas.getContext('2d');
+  const style = getComputedStyle(sphere);
+  const [orbit, thread, gold, glint] = ['orbit','thread','gold','glint']
+    .map(name => style.getPropertyValue('--'+name).trim());
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const TAU = Math.PI * 2;
   let nodes = [], selected = null, hovered = null, listMode = false;
@@ -68,7 +71,7 @@
   function beginSky(core) {
     if (!ctx) return;
     ctx.clearRect(0,0,width,height);
-    ctx.strokeStyle = 'rgba(151,184,218,.095)';
+    ctx.strokeStyle = orbit;
     ctx.lineWidth = .8;
     const span = Math.min(width * (compact.matches ? .45 : .35), height * .83);
     for (const [rx,ry,tilt] of [[span,height*.30,-.40],[span*.84,height*.21,.42]]) {
@@ -96,13 +99,13 @@
     const startX=cx+ux*(core+7), startY=cy+uy*(core+7);
     ctx.globalAlpha=alpha*Math.min(1,length/24);
     ctx.lineWidth=highlight ? 1.2 : .8;
-    ctx.strokeStyle=highlight ? '#f5d693' : '#a4c9ec';
+    ctx.strokeStyle=highlight ? gold : thread;
     ctx.beginPath();
     ctx.moveTo(startX,startY);
     ctx.lineTo(startX+ux*length,startY+uy*length);
     ctx.stroke();
     if ((highlight||spark) && length>28) {
-      ctx.fillStyle=highlight ? '#ffedbc' : '#bfd9f6';
+      ctx.fillStyle=highlight ? glint : gold;
       ctx.beginPath();
       ctx.arc(startX+ux*length*.6,startY+uy*length*.6,highlight?2:1.25,0,TAU);
       ctx.fill();

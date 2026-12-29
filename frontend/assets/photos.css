@@ -11,7 +11,7 @@
   padding: clamp(20px, 5vw, 36px) 12px;
   border: 1px dashed #c9b98988;
   border-radius: 16px;
-  background: radial-gradient(ellipse at top, #e4cf9b10, transparent 85%), #0a1525a6;
+  background: radial-gradient(ellipse at top, #f6d79c10, transparent 85%), #0b245899;
   text-align: center;
   cursor: pointer;
 }
@@ -25,8 +25,8 @@
   clip-path: inset(50%);
 }
 
-.pick .action { border-color: #e4cf9b66; background: #e4cf9b1a; color: var(--gold); }
-.pick:hover:not(:has(:disabled)) .action { transform: translateY(-2px); border-color: var(--gold); background: #e4cf9b2b; }
+.pick .action { border-color: #f6d79c66; background: #f6d79c1a; color: var(--gold); }
+.pick:hover:not(:has(:disabled)) .action { transform: translateY(-2px); border-color: var(--gold); background: #f6d79c2b; }
 .pick:has(:disabled) { cursor: not-allowed; opacity: .55; }
 .pick-help, .batchText, .privacy { color: var(--muted); font-size: 13px; line-height: 1.7; }
 
@@ -52,12 +52,12 @@
   object-fit: cover;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #1b2c41;
+  background: #102956;
 }
 
 #uploadBtn { width: 100%; margin-top: 18px; }
 .progressWrap { display: none; margin-top: 18px; text-align: center; }
-.progressTrack { height: 8px; overflow: hidden; border-radius: 999px; background: #233348; }
+.progressTrack { height: 8px; overflow: hidden; border-radius: 999px; background: #081b40; }
 .progressBar { width: 0%; height: 100%; border-radius: inherit; background: var(--gold); transition: width .18s ease; }
 .progressText { margin-top: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .batchText { margin-top: 4px; }
@@ -67,7 +67,7 @@
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: #20344c99;
+  background: #183f7899;
   color: var(--blue);
   font-size: 13px;
   line-height: 1.6;
