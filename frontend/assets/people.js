@@ -184,7 +184,11 @@ async function saveAll(items){
   }catch(e){if(!controller.signal.aborted)$('resultNote').textContent=e.message;}
   finally{if(download===controller){button.disabled=false;button.textContent='⇩ 全部下載';}}
 }
-$('find').onclick=()=>$('finder').showModal();
+document.querySelector('.gallery-nav a[href="selfie.html"]').addEventListener('click',event=>{
+  if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
+  event.preventDefault();
+  $('finder').showModal();
+});
 $('dismiss').onclick=()=>$('finder').close();
 function returnToSky(){
   if(history.state?.starView)history.back();
@@ -197,7 +201,6 @@ window.addEventListener('popstate',event=>{
 });
 $('back').onclick=$('closeFocus').onclick=returnToSky;
 $('listView').onclick=()=>overview(list.hidden);
-$('refresh').onclick=refresh;
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!document.querySelector('dialog[open]'))returnToSky();
 });
