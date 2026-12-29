@@ -215,3 +215,5 @@ $('coupleFile').onchange=e=>{
 overview(new URLSearchParams(location.search).get('view')==='list');
 refresh();
 setInterval(()=>{if(!document.hidden)refresh();},8000);
+resumeAt=0;
+requestAnimationFrame(idleTick);

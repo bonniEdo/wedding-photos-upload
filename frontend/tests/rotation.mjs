@@ -21,3 +21,28 @@ for(const direction of [1,-1]){
     assert.ok(Math.abs(star.button.style.opacity-initial)<1e-6);
   }
 }
+
+// After pitching 90 degrees, the front point reaches the lower pole.
+// A sideways drag should still turn the globe around the screen's Y axis.
+ctx.rotate(0,Math.PI/2*450/2.8);
+ctx.paint();
+assert.ok(Math.abs(star.py-450*.89)<1e-6);
+ctx.rotate(Math.PI/2*900/2.8);
+ctx.paint();
+assert.ok(Math.abs(star.py-450*.89)<1e-6);
+ctx.rotate(-Math.PI/2*900/2.8,-Math.PI/2*450/2.8);
+ctx.paint();
+assert.ok(Math.abs(star.depth-1)<1e-6);
+
+ctx.performance={now:()=>100};
+ctx.cancelAnimationFrame=ctx.requestAnimationFrame=()=>{};
+ctx.document.querySelector=()=>null;
+vm.runInContext('nextPreview=10000;stop()',ctx);
+ctx.idleTick(4099);
+assert.ok(Math.abs(star.px-450)<1e-6);
+ctx.idleTick(4132);
+assert.ok(star.px>450);
+const afterResume=star.px;
+element.inert=true;
+ctx.idleTick(4170);
+assert.equal(star.px,afterResume);

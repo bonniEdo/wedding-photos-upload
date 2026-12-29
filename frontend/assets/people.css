@@ -110,3 +110,7 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
   #photos {gap:10px}
   .vow {padding-top:20px}
 }
+.star img {position:absolute;left:50%;top:50%;width:var(--preview-size);aspect-ratio:1;object-fit:cover;border-radius:50%;border:1px solid #ffe4b3;box-shadow:0 0 14px #ffc16399;opacity:0;transform:translate(-50%,-50%) scale(.3);transition:opacity .45s,transform .45s;pointer-events:none}
+.star.previewing {z-index:220!important}
+.star.previewing img {opacity:1;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;touch-action:none}
+.star.previewing:after {display:none}
