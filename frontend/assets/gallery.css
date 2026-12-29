@@ -229,3 +229,33 @@ button:focus-visible, a:focus-visible, label:focus-within, [tabindex]:focus-visi
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+.gallery-topbar { grid-template-columns: 1fr auto 1fr; }
+.gallery-topbar .gallery-nav { grid-column:2; }
+.gallery-footer { flex-wrap:wrap; gap:12px; }
+.gallery-footer a, .gallery-footer button, .connection-warning button, .topbar-end button:not(.icon-button), [data-fullscreen] {
+  background:none; color:var(--gold); border:none; cursor:pointer; font:inherit;
+}
+.connection-warning { padding:12px; text-align:center; color:#ffcab9; }
+.guest-gate { width:min(92vw,400px); background:#101b30; border:1px solid var(--line); border-radius:24px; padding:32px; color:var(--ink); }
+.guest-gate::backdrop { background:#050b16ed; backdrop-filter:blur(12px); }
+.guest-gate small { color:var(--gold); letter-spacing:.2em; font-size:10px; }
+.guest-gate h2 { font:normal 26px var(--serif); margin:15px 0; }
+.guest-gate p { font-size:14px; color:var(--muted); line-height:1.8; margin:14px 0; }
+.guest-gate [role=alert] { color:#ffcab9; }
+.guest-gate input,.guest-gate button { width:100%; font:inherit; border-radius:12px; padding:13px; border:1px solid var(--line); }
+.guest-gate input { background:#080d19; margin-top:8px; color:white; }
+.guest-gate button { background:var(--gold); color:#121924; cursor:pointer; }
+@media(max-width:1120px){
+  .gallery-topbar { grid-template-columns:1fr auto; }
+  .gallery-topbar .gallery-nav { grid-column:1; justify-self:start; }
+  .gallery-topbar .topbar-end { grid-column:2; }
+  .gallery-topbar #connection { display:none; }
+}
+@media(max-width:800px){
+  body { padding-bottom:calc(76px + env(safe-area-inset-bottom)); }
+  .gallery-topbar { min-height:12px; }
+  .gallery-topbar .gallery-nav { position:fixed; bottom:calc(10px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); width:min(96vw,440px); background:#101928fa; z-index:5000; box-shadow:0 6px 30px #0008; }
+  .gallery-nav > * { padding:0 2px; font-size:clamp(10px,3.2vw,13px); }
+  .gallery-topbar .topbar-end { font-size:13px; }
+}

@@ -10,13 +10,14 @@
 node dev-server.mjs
 ```
 
-開啟 `http://localhost:5173`。後端需啟動 3001；可從根目錄 `API.md` 查看串接規格。
+開啟 `http://localhost:5173`。開發伺服器將 /api/ 轉送至 backend/.env 的 PORT（預設 3001），修改後重啟 pnpm dev；可從根目錄 `API.md` 查看串接規格。
 
 - `photos.html`：照片上傳。
-- `invitation.html`：溫馨風格電子喜帖、婚宴資訊與出席回覆。
+- [電子喜帖](https://bonniedo.github.io/yo-bo-invitation/)（外部網站）。
 - `people.html`：太空背景的蒲公英人物球與人物相簿。`people.html?view=list` 直接開啟人物列表。
 - `selfie.html`：自拍選檔、拍照、搜尋與照片結果。
-- `admin-people.html`：管理登入、雲端同步、人物合併／復原。
+- `wall.html`：經審核的照片輪播、全螢幕和上傳 QR Code。
+- `admin-people.html`：照片牆審核、管理登入、雲端同步、人物合併／復原。
 - `assets/*.css`：各頁樣式。
 - `assets/*.js`：各頁互動。
 - `assets/api-client.js`：共用 API 與登入 Token（只存在頁面記憶體）。
@@ -26,17 +27,7 @@ node dev-server.mjs
 
 ## 電子喜帖
 
-預設 `INVITATION.submissionMode:'google-form'`，直接開啟 `invitation.html` 或放在靜態網站上即可填寫，不需 Node 後端；須保留旁邊的 `config.js` 和 `assets/`。也可使用 `http://localhost:5173/invitation.html` 預覽。在 `config.js` 的 `INVITATION` 修改新人姓名、日期、迎賓／開席／結束時間、回覆日期、會館與地址；確認資料後將 `isSample` 改為 `false`。`mapsQuery` 填入正式地址才會顯示 Google Maps 連結。加入行事曆使用台灣時間，範例行程會標記「範例」。
-
-選擇出席才展開出席人數（含本人，1–20 位）、素食人數、兒童座椅與飲食備註。無論是否出席，都可填寫給新人的話。Google 表單目前沒有照片上傳題，因此純靜態模式隱藏照片選擇器並顯示說明，不會讓賓客選了照片卻未保存。
-
-送出時使用原生 HTML `form` POST 到 Google 的 `formResponse`，目標是隱藏 iframe，使用者留在喜帖。初始空白 iframe 載入後才送出，之後載入時顯示 alert：「謝謝你的心意！回覆已送出，請以新人確認為準。」不使用跨來源 `fetch`，也不把 iframe 的 load 當成已驗證收件。素食人數與飲食備註附在「給新人的話」最後。`INVITATION.googleFormUrl` 為新人提供的「參加的人」，沿用其試算表；更換表單時需更新 `assets/invitation-google-form.js` 的欄位對照。
-
-若要使用原有照片留存功能，可明確改成 `submissionMode:'backend'`，並透過 HTTP 啟動 Node API。此選用模式才會將回覆與照片保存到 `DATA_DIR/rsvps/<UUID>/`，照片最多 3 張、每張 10 MB；詳見 [設定指南](../integrations/google-forms/README.md)。
-
-純靜態模式受同源限制，無法讀取 Google 在 iframe 裡的收件結果，也不建立本機回覆紀錄。送出或逾時後保留內容並鎖住表單，避免重複點擊。離線或尚未 POST 的錯誤可重試；POST 後逾時則提示聯絡新人核對。若需要可靠收件確認，可選後端模式。
-
-驗證：`node backend/tests/invitation-static.mjs`；後端模式另執行 `node backend/tests/invitations.mjs`（皆於專案根目錄執行，不會修改真實 Google 回覆）。
+上傳頁底部的「電子喜帖與婚宴資訊」連至獨立的 GitHub Pages 網站。更換網址時請同步更新 `photos.html` 和 `dev-server.mjs` 的啟動提示。
 
 ## 婚禮照片星球
 

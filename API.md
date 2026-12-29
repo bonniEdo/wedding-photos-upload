@@ -1,6 +1,13 @@
 # 前端 API 規格（給男友）
 
-前端放 `frontend/`；Node API 開發地址 `http://localhost:3001`。Python 是內部服務，前端不呼叫 5001。可用任何前端框架換畫面，只需保留以下 API 互動。
+前端放 `frontend/`；Node API 預設 `http://localhost:3001`，開發前端 5173 使用同源 /api/ 代理。Python 是內部服務，前端不呼叫 5001。可用任何前端框架換畫面，只需保留以下 API 互動。
+
+## 邀請碼與照片牆
+
+- `POST /api/guest/login` 傳送 JSON `{ "code": "邀請碼" }`。成功以 HttpOnly Cookie 維持 12 小時的賓客登入。每個 IP 每分鐘限 10 次。登出使用 `POST /api/guest/logout`。
+- `/api/config`、`/api/face/*`、`/api/photos/*` 及 `/api/wall` 路由需要登入，無邀請碼的本機開發除外。未登入回傳 401 和 guestRequired，需設定邀請碼時回傳 503。自拍每 IP 每分鐘限 30 次。
+- `GET /api/wall` 回傳核准的 ids 和 publicUploadConfigured。`GET /api/wall/qr?url=…` 產生上傳網址 PNG，優先使用 PUBLIC_UPLOAD_URL。
+- 管理員使用 `GET /api/admin/wall?offset=0` 分頁取得 24 筆，`POST /api/admin/wall` 傳送 JSON `{ "id": "照片 ID", "show": true }` 核准，false 撤下。沿用管理員登入及 X-Admin-Request 標頭。
 
 ## 基本約定
 

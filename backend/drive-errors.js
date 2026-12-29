@@ -1,4 +1,5 @@
 module.exports=function driveErrorMessage(error){
+  if(error.code==='CHECKSUM')return '雲端檔案校驗失敗，已保留本機原圖，請新人確認雲端副本';
   const status=Number(error.response?.status||error.code||0);
   const reasons=(error.response?.data?.error?.errors||[]).map(e=>e.reason);
   const text=String(error.response?.data?.error?.message||error.message||'');

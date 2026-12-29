@@ -13,7 +13,7 @@ try{
  const result=await persistPhoto({path:temp,originalname:'photo.jpg',mimetype:'image/jpeg'});
  const url=base+'/api/photos/status?ids='+result.id;
  let status=await (await fetch(url)).json();assert.equal(status.files[0].status,'disabled');assert.equal(status.driveEnabled,false);
- const fake={files:{async list(p){assert(p.q.includes("'OriginalChild' in parents"));return {data:{files:[]}};},async create(p,o){assert.deepEqual(p.requestBody.parents,['OriginalChild']);assert.equal(o.timeout,180000);p.media.body.destroy();return {data:{id:'remote-id',md5Checksum:'fake-checksum'}};}}};
+ const fake={files:{async list(p){assert(p.q.includes("'OriginalChild' in parents"));return {data:{files:[]}};},async create(p,o){assert.deepEqual(p.requestBody.parents,['OriginalChild']);assert.equal(o.timeout,180000);p.media.body.destroy();return {data:{id:'remote-id',md5Checksum:'571c58e834fd876178aca15d610f4512'}};}}};
  await backupPhoto(result.id,fake);status=await (await fetch(url)).json();assert.equal(status.files[0].status,'done');assert.equal(status.files[0].message,null);
  const job=JSON.parse(await readFile(path.join(data,'jobs',result.id+'.json'),'utf8'));assert.equal(job.drive.id,'remote-id');
  const denied={files:{async list(){const e=new Error('Permission denied');e.code=403;throw e;}}};

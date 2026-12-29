@@ -79,6 +79,7 @@ function uploadBatchOnce(files, batchIndex, totalBatches, uploadKey){
           );
           resolve(data);
         }else{
+          if(data.guestRequired)window.dispatchEvent(new Event('guest-required'));
           const error=new Error(data.message || `HTTP ${xhr.status}`); error.status=xhr.status; reject(error);
         }
       }catch(error){
@@ -192,6 +193,8 @@ uploadBtn.addEventListener('click', async ()=>{
   let duplicateCount=0;const uploadedIds=[];const generation=++backupGeneration;
 
   try{
+    const check=await WeddingAPI.request('/api/config',{signal:AbortSignal.timeout(8000)});
+    if(!check.ok)throw new Error((await check.json()).message || '照片服務暫時無法使用');
     for(let i=0;i<batches.length;i++){
       const result = await uploadBatch(
         batches[i],

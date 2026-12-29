@@ -9,7 +9,7 @@ const calls=[];
 const context={window:{WEDDING_CONFIG:{API_BASE:''}},location:{port:'5173',protocol:'http:',hostname:'localhost',href:'http://localhost:5173/admin-people.html'},URL,Headers,fetch:async(url,opts)=>{calls.push({url,opts});return {ok:true};}};
 vm.runInNewContext(source,context);
 const client=context.window.WeddingAPI;
-assert.equal(client.base,'http://localhost:3001');assert.equal(client.url('/api/face/people'),'http://localhost:3001/api/face/people');
+assert.equal(client.base,'');assert.equal(client.url('/api/face/people'),'/api/face/people');
 client.setAdminToken('random-session');await client.request('/api/admin/people',{headers:{'X-Admin-Request':'1'},credentials:'same-origin'});
 assert.equal(calls[0].opts.credentials,'include');assert.equal(calls[0].opts.headers.get('Authorization'),'Bearer random-session');assert.equal(calls[0].opts.headers.get('X-Admin-Request'),'1');
 await client.request('/api/face/people');assert.equal(calls[1].opts.headers.get('Authorization'),null);

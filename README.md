@@ -21,11 +21,28 @@ pnpm dev
 
 人物頁：<http://localhost:5173/people.html>；管理頁：<http://localhost:5173/admin-people.html>。第一次需要網路安裝 Python 依賴與下載模型，之後沿用本機檔案。不必手動啟用虛擬環境，也不必開三個 Terminal。按 **Ctrl+C** 一起停止；任一服務啟動失敗時，Turborepo 也會停止其他服務並顯示錯誤。
 
-電子喜帖：可直接開啟 `frontend/invitation.html`，或使用 <http://localhost:5173/invitation.html>。預設透過隱藏 iframe 原生提交 Google 表單，留在喜帖顯示 alert，沿用已連動試算表，無需後端或 Apps Script。此模式無法讀取跨來源收件結果，提示不宣稱 Google 已確認收到。目前該表單沒有照片上傳題，純靜態模式不接收照片；詳見 [Google 表單串接指南](integrations/google-forms/README.md)。
+上傳頁的[電子喜帖與婚宴資訊](https://bonniedo.github.io/yo-bo-invitation/)會在新分頁開啟。
 
 未設定 Google Drive 資料夾且未指定 `DRIVE_ENABLED` 時，Node **開發模式**先關閉雲端備份，照片存於本機；人物相簿與自拍搜尋仍可使用。要啟用 Drive，依下方說明設定 `backend/.env`、OAuth 憑證後重啟。開發啟動保留 `.env` 與外部環境變數；Node 和 Python 仍共用原本的 `DATA_DIR`。只在本機測試時，也可明確設定 `DRIVE_ENABLED=false`。
 
 `pnpm setup:face` 可單獨準備 Python 環境與模型。下方分別啟動三個服務的方式仍可用；`backend` 的 `npm start` 維持原本的正式啟動行為。
+
+### 賓客登入、現場放映與備份
+
+在 `backend/.env` 設定以下項目，修改後從專案根目錄重新執行 `pnpm dev`。保留 `frontend/config.js` 的 `API_BASE` 空白。前端 5173 會將 API 轉送至環境變數 PORT 或 backend/.env 的 PORT（預設 3001，可用 3000，不能用 5173）。
+
+| 設定 | 用途 |
+| --- | --- |
+| GUEST_CODE | 自訂至少 8 字元的婚禮邀請碼。留空僅限非 production 的 localhost 開發，不可供手機使用。 |
+| ADMIN_PASSWORD | 至少 12 字元，請勿與邀請碼共用。 |
+| PUBLIC_UPLOAD_URL | 選填，賓客可連線的完整上傳網址，結尾為 /photos.html，不帶密碼或查詢參數。使用 localhost 投影時必填才能顯示 QR Code。 |
+| KEEP_LOCAL_ORIGINALS | 建議設 true 保留本機副本。自動清理啟用時，只有完成分析且雲端及本機 MD5 一致才會刪除。 |
+| ADMIN_COOKIE_SECURE | HTTPS 部署設 true，本機 HTTP 測試設 false。 |
+
+1. 賓客開啟 `/photos.html`，輸入邀請碼後可上傳、搜尋、瀏覽及下載。登入 12 小時有效，服務重啟後需重登。共用裝置使用後點頁尾「離開相簿」。邀請碼請私下分享，避免放入 QR Code。Google Drive 自身的分享權限須另行管理。
+2. 新人在 `/admin-people.html` 登入並展開「照片牆審核」，等預覽完成後按「重新整理」和「核准放映」。未核准的相片仍在賓客相簿中，撤下只影響投影。
+3. 投影機用一般賓客登入開啟 `/wall.html`，每 5 秒更新，每 8 秒輪播，可暫停或全螢幕。手機掃碼前先測試網路可達性。正式部署使用 HTTPS，只對外開放網站，Python 5001 維持本機。
+4. 上傳備份收到錯誤或缺少校驗碼時會保留原圖並重試。請在管理頁確認失敗清單及備份資料夾，婚宴前用一張測試照確認 Google 授權、備份、下載都正常。
 
 ### 本機資料夾的照片加入分析
 
@@ -182,11 +199,11 @@ node dev-server.mjs
 - 賓客大頭貼與自拍搜尋：<http://localhost:5173/people.html>
 - 新人管理與雲端同步：<http://localhost:5173/admin-people.html>
 
-前端 5173、Node API 3001、Python 5001。前端只連 Node API，不直接呼叫 Python。
+前端 5173、Node API 預設 3001、Python 5001。前端只連 Node API，不直接呼叫 Python。
 
-`frontend/config.js` 的 `API_BASE` 空白時，5173 開發模式自動連同主機 3001；正式部署改成你的後端 HTTPS 網址。後端 `.env` 的 `FRONTEND_ORIGINS` 要加入前端完整來源（含協定與連接埠，多個以逗號分隔）。
+`frontend/config.js` 的 `API_BASE` 空白時，5173 會代理 /api/ 到 Node 的 PORT，正式環境建議由同一 HTTPS 網域提供前端與 API。若另設 API_BASE，瀏覽器必須允許該站的 Cookie。後端 `.env` 的 `FRONTEND_ORIGINS` 要加入前端完整來源（含協定與連接埠，多個以逗號分隔）。
 
-同 Wi-Fi 手機測試，例如前端網址是 `http://192.168.1.23:5173`，需在 `FRONTEND_ORIGINS` 加入該網址並重啟 Node。
+同 Wi-Fi 手機測試，例如前端網址是 `http://192.168.1.23:5173`，請先設定 GUEST_CODE。若前後端分開網域，另在 `FRONTEND_ORIGINS` 加入該網址並重啟 Node。
 
 為方便你直接測試，Node 預設也提供 `frontend/` 靜態檔，可直接用 3001 開啟以上頁面。若只要 API，把 `.env` 設 `SERVE_FRONTEND=false`。這不影響兩個資料夾的獨立開發。
 

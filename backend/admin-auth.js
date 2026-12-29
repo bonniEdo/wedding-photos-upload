@@ -1,5 +1,5 @@
 const crypto=require('crypto');
-module.exports=function attachAdmin(app,{password,secureCookie,faceURL,driveSync,backupStatus}){
+module.exports=function attachAdmin(app,{guest,password,secureCookie,faceURL,driveSync,backupStatus}){
   const express=require('express');
   const configured=typeof password==='string' && Array.from(password).length>=12;
   const passwordHash=crypto.createHash('sha256').update(password||'').digest();
@@ -31,7 +31,9 @@ module.exports=function attachAdmin(app,{password,secureCookie,faceURL,driveSync
     if(!crypto.timingSafeEqual(crypto.createHash('sha256').update(input).digest(),passwordHash))return res.status(401).json({ok:false,message:'管理密碼不正確'});
     const old=token(req);if(old)sessions.delete(old);
     const id=crypto.randomBytes(32).toString('hex');sessions.set(id,now+ttl);
-    res.cookie('wedding_admin',id,cookieOptions).json({ok:true,adminToken:id,expiresIn:ttl/1000});
+    res.cookie('wedding_admin',id,cookieOptions);
+    guest?.issue(res);
+    res.json({ok:true,adminToken:id,expiresIn:ttl/1000});
   });
   app.use('/api/admin',header,(req,res,next)=>{
     if(!configured)return res.status(503).json({ok:false,message:'請先設定 ADMIN_PASSWORD'});
@@ -46,7 +48,7 @@ module.exports=function attachAdmin(app,{password,secureCookie,faceURL,driveSync
   app.post('/api/admin/drive/sync',(req,res)=>{const result=driveSync.requestScan();res.status(result.ok?202:503).json(result);});
   app.get('/api/admin/session',(req,res)=>res.json({ok:true}));
   app.post('/api/admin/logout',(req,res)=>{
-    sessions.delete(req.adminSession);res.clearCookie('wedding_admin',{...cookieOptions,maxAge:undefined}).json({ok:true});
+    guest?.revoke(req,res);sessions.delete(req.adminSession);res.clearCookie('wedding_admin',{...cookieOptions,maxAge:undefined}).json({ok:true});
   });
   async function forward(req,res,route,image=false){
     try{

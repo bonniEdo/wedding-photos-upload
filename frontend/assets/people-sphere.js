@@ -61,9 +61,15 @@
     return {...p, x:p.x+node.avoidSide*shift, y:p.y+node.avoidBias*shift};
   }
 
+  const compact = matchMedia('(max-width: 800px), (pointer: coarse)');
   function draw(time, force = false) {
     frame = 0;
     if (!force && (document.hidden || !visible || listMode || morphing)) { lastTime = 0; return; }
+    // Limit idle animation on touch devices; keep direct gestures responsive.
+    if (!force && compact.matches && !dragging && time-interactionTime>1600 && time-lastTime<32) {
+      wake();
+      return;
+    }
     const dt = lastTime ? Math.min(time-lastTime, 50) : 16;
     lastTime = time;
     const ease = force || reducedMotion.matches ? 1 : 1-Math.exp(-dt/110);
@@ -76,7 +82,7 @@
     for (const node of nodes) {
       let p = project(node.point);
       const isActive = node.person.id === active;
-      const extraScale = isActive ? (selected ? 2.65 : 1.85) : 1;
+      const extraScale = isActive ? (selected ? 2.65 : 1.85) : node.weight;
       node.scale += (extraScale-node.scale)*ease;
       // Use camera perspective for size, with stronger depth contrast in the full sphere.
       // Click focus already magnifies the portrait, so keep its framing more restrained.
@@ -113,7 +119,7 @@
     el('couple').style.opacity = selected ? '.15' : hovered ? '.65' : '1';
     el('couple').style.transform = `scale(${zoom})`;
     // Stop idle rendering when rotation is paused or reduced motion is requested.
-    const settling = Math.abs(targetYaw-yaw)+Math.abs(targetPitch-pitch)+Math.abs(targetZoom-zoom) > .0001 || nodes.some(n => Math.abs(n.scale-((n.person.id === active) ? (selected ? 2.65 : 1.85) : 1)) > .001);
+    const settling = Math.abs(targetYaw-yaw)+Math.abs(targetPitch-pitch)+Math.abs(targetZoom-zoom) > .0001 || nodes.some(n => Math.abs(n.scale-((n.person.id === active) ? (selected ? 2.65 : 1.85) : n.weight)) > .001);
     if ((autoRotate && nodes.length && !selected && !hovered) || settling || dragging) wake();
   }
 
@@ -142,6 +148,7 @@
   }
   function render(people) {
     finishMorph();
+    const existing = new Set(nodes.map(n=>n.person.id));
     const previousSelected = selected;
     nodes = [];
     const fragment = document.createDocumentFragment();
@@ -158,7 +165,12 @@
       const img = document.createElement('img'); img.src = WeddingAPI.url(person.thumbnail); img.alt = '人物大頭照'; img.draggable = false;
       img.onerror = () => button.classList.add('broken');
       const fallback = document.createElement('span'); fallback.className = 'avatar-fallback'; fallback.textContent = '✧'; fallback.setAttribute('aria-hidden', 'true');
+      img.decoding='async';
       wrap.append(img, fallback);
+      if(!listMode && !existing.has(person.id) && !reducedMotion.matches){
+        wrap.animate([{opacity:0,scale:'.6'},{opacity:1,scale:'1'}],
+          {duration:440,delay:Math.min(index,12)*35,easing:'ease-out',fill:'backwards'});
+      }
       const count = document.createElement('span'); count.className = 'count'; count.textContent = `${person.count} 張`;
       button.append(wrap, count);
       button.addEventListener('pointerenter', event => { if (event.pointerType === 'touch' || dragging || selected || listMode || morphing) return; hovered = person.id; wake(); });
@@ -171,7 +183,10 @@
     });
     el('spherePeople').replaceChildren(); el('people').replaceChildren();
     (listMode ? el('people') : el('spherePeople')).append(fragment);
-    for (const node of nodes) applyNodeView(node);
+    for (const node of nodes) {
+      node.weight=1+Math.min(.22,Math.log2(Math.max(1,node.person.count))*.045);
+      applyNodeView(node);
+    }
     el('personTotal').textContent = people.length ? `${people.length} 位相遇的人` : '';
     sphere.classList.toggle('has-empty', !people.length);
     hovered = null;

@@ -12,6 +12,7 @@ const { authenticate } = require('@google-cloud/local-auth');
 require('dotenv').config({path:path.join(__dirname,'.env')});
 
 const app = express();
+app.set('trust proxy','loopback');
 const PORT = process.env.PORT || 3001;
 
 const CREDENTIALS_PATH = path.join(__dirname, 'credentials.json');
@@ -108,8 +109,8 @@ async function atomicJSON(file, value) {
     await fsp.rename(tmp, file);
   } finally { await fsp.unlink(tmp).catch(()=>{}); }
 }
-async function digest(file) {
-  const hash = crypto.createHash('sha256');
+async function digest(file, algorithm='sha256') {
+  const hash = crypto.createHash(algorithm);
   for await (const chunk of fs.createReadStream(file)) hash.update(chunk);
   return hash.digest('hex');
 }
@@ -209,11 +210,13 @@ app.get('/internal/face-backfill/original/:id',async(req,res)=>{
   }
 });
 app.use('/api/invitations',require('./invitations')({data:DATA}));
-require('./admin-auth')(app,{password:process.env.ADMIN_PASSWORD||'',
+const guest = require('./guest-access')(app);
+require('./admin-auth')(app,{guest,password:process.env.ADMIN_PASSWORD||'',
   secureCookie:process.env.ADMIN_COOKIE_SECURE==='true',faceURL:FACE_URL,driveSync,backupStatus});
+require('./wall')(app,{jobs,data:DATA,atomicJSON});
 if(process.env.SERVE_FRONTEND!=='false') app.use(express.static(path.join(__dirname,'../frontend')));
 app.get('/',(req,res)=>res.redirect('/photos.html'));
-app.get('/api/config',(req,res)=>res.json({allPhotosUrl:process.env.GOOGLE_DRIVE_ALL_PHOTOS_URL || (SOURCE_FOLDER_ID?'https://drive.google.com/drive/folders/'+encodeURIComponent(SOURCE_FOLDER_ID):null)}));
+app.get('/api/config',(req,res)=>res.json({guestSession:!!process.env.GUEST_CODE,allPhotosUrl:process.env.GOOGLE_DRIVE_ALL_PHOTOS_URL || (SOURCE_FOLDER_ID?'https://drive.google.com/drive/folders/'+encodeURIComponent(SOURCE_FOLDER_ID):null)}));
 app.get('/api/health',(req,res)=>res.json({ok:true,service:'wedding-photo-people',version:require('./package.json').version,
   driveEnabled:DRIVE_ENABLED,driveConnectionState,driveConnectionError,backupFailed:[...jobs.values()].filter(j=>j.lastError&&j.driveStatus==='pending').length,
   activeUploads,maxActiveUploads:MAX_ACTIVE,
@@ -272,6 +275,8 @@ async function backup(job,client=drive) {
         media:{mimeType:job.mimeType,body:fs.createReadStream(path.join(DATA,'originals',job.file))},fields:'id,name,webViewLink,md5Checksum',supportsAllDrives:true},{timeout:180000});
       remote=response.data;
     }
+    if(!remote?.id || !remote.md5Checksum || remote.md5Checksum!==await digest(path.join(DATA,'originals',job.file),'md5'))
+      throw Object.assign(new Error('Drive checksum mismatch'),{code:'CHECKSUM'});
     job.drive=remote;job.driveStatus='done';delete job.lastError;
   } catch(e) {
     job.driveStatus='pending';job.attempts++;
@@ -314,7 +319,7 @@ async function proxy(req,res,route) {
   try {
     const upstream=await fetch(FACE_URL+route,{signal:AbortSignal.timeout(30000)});
     res.status(upstream.status).type(upstream.headers.get('content-type')||'application/json');
-    if(route.includes('/thumbs/') || route.endsWith('/image')) res.set('Cache-Control','public, max-age=86400');
+
     const {Readable}=require('stream');Readable.fromWeb(upstream.body).pipe(res);
   } catch(e) {res.status(503).json({ok:false,message:'分析服務尚未啟動，請稍後再試'});}
 }
@@ -327,6 +332,14 @@ let activeDownloads=0;
 async function streamOriginal(req,res,client=drive){
   const job=jobs.get(req.params.id);if(!job)return res.status(404).send('找不到照片');
   if(activeDownloads>=8)return res.status(429).set('Retry-After','5').send('下載人數較多，請稍後再試');
+  if(!DRIVE_ENABLED && !client && !job.originalReleased) {
+    activeDownloads++;
+    res.set('X-Content-Type-Options','nosniff');
+    return res.download(job.file,job.name,{root:path.join(DATA,'originals'),cacheControl:false},error=>{
+      activeDownloads--;
+      if(error&&!res.headersSent)res.status(404).send('找不到本機原圖');
+    });
+  }
   if(job.driveStatus!=='done'||!job.drive?.id||!client)return res.status(409).send('原圖尚在上傳雲端，請稍後下載');
   activeDownloads++;
   try {
@@ -348,15 +361,16 @@ async function cleanupOriginals(client=drive){
     if(process.env.KEEP_LOCAL_ORIGINALS==='true')return;
     let checked=0;
     for(const job of jobs.values()){
-      if(job.originalReleased){await fsp.unlink(path.join(DATA,'originals',job.file)).catch(()=>{});continue;}
+      if(job.originalReleased)continue;
       if((cleanupRetryAt.get(job.id)||0)>Date.now())continue;
       if(job.driveStatus!=='done'||!job.drive?.id||!index.photos?.[job.id])continue;
       if(++checked>20)break;
       cleanupRetryAt.set(job.id,Date.now()+300000);
       try{
         const reply=await client.files.get({fileId:job.drive.id,fields:'id,trashed,md5Checksum',supportsAllDrives:true},{timeout:30000});
-        if(reply.data.trashed || (job.drive.md5Checksum && reply.data.md5Checksum!==job.drive.md5Checksum))continue;
-        // Mark first: on a crash, repeat unlink on next startup; importer must not redownload released originals.
+        if(reply.data.trashed || !job.drive.md5Checksum || reply.data.md5Checksum!==job.drive.md5Checksum ||
+           reply.data.md5Checksum!==await digest(path.join(DATA,'originals',job.file),'md5'))continue;
+        // Mark first to prevent re-import. On interrupted unlink, retain the extra copy.
         job.originalReleased=true;
         await atomicJSON(path.join(DATA,'jobs',job.id+'.json'),job);
         await fsp.unlink(path.join(DATA,'originals',job.file)).catch(e=>{if(e.code!=='ENOENT')throw e;});
@@ -378,7 +392,7 @@ async function main() {
     if(job.driveStatus==='uploading')job.driveStatus='pending';
     if(DRIVE_ENABLED && job.driveStatus==='disabled')job.driveStatus='pending';
     jobs.set(job.id,job);
-    if(job.originalReleased)await fsp.unlink(path.join(DATA,'originals',job.file)).catch(()=>{});
+
   }
   await driveSync.init();
   // Local uploads and face albums remain usable even while Google OAuth starts.

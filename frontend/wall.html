@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>此刻的我們 · 婚禮照片牆</title>
+  <link rel="stylesheet" href="assets/gallery.css">
+  <link rel="stylesheet" href="assets/wall.css">
+</head>
+<body class="wall">
+  <header class="gallery-topbar"><nav class="gallery-nav" aria-label="婚禮相簿操作"></nav></header>
+  <main id="gallery-main">
+    <div class="wall-title">
+      <div><small>OUR WEDDING &nbsp; / &nbsp; LIVE GALLERY</small><h1>此刻的我們</h1></div>
+      <button data-fullscreen>全螢幕</button>
+    </div>
+    <section id="slides" aria-label="婚禮投影相片"></section>
+    <div class="wall-info">
+      <div><p id="wallStatus" role="status">正在連線…</p><button id="pause">暫停輪播</button></div>
+      <a href="photos.html"><span>掃碼分享你的視角</span><img id="qr" alt="婚禮上傳頁 QR Code" hidden></a>
+    </div>
+  </main>
+  <footer class="gallery-footer"><span>MADE OF MOMENTS, CONNECTED BY LOVE</span></footer>
+  <script src="config.js"></script><script src="assets/api-client.js"></script>
+  <script src="assets/gallery-link.js"></script><script src="assets/wall.js"></script>
+</body>
+</html>
