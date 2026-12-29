@@ -141,8 +141,9 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
   #photos {gap:10px}
   .vow {padding-top:20px}
 }
-.star img {z-index:1;position:absolute;left:50%;top:50%;width:var(--preview-size);aspect-ratio:1;object-fit:cover;border-radius:50%;border:1px solid #ffe4b3;box-shadow:0 0 5px #04132b,0 0 12px #ffda9259;opacity:0;transform:translate(-50%,-50%) scale(.3);transition:opacity .45s,transform .45s;pointer-events:none}
-.star.previewing {z-index:220!important}
+.star img {background:#081427;z-index:1;position:absolute;left:50%;top:50%;width:var(--preview-size);aspect-ratio:1;object-fit:cover;border-radius:50%;border:1px solid #ffe4b3;box-shadow:0 0 5px #04132b,0 0 12px #ffda9259;opacity:0;transform:translate(-50%,-50%) scale(.3);transition:opacity .45s,transform .45s;pointer-events:none}
+/* Keep depth dimming on bare stars only. The image handles its own fade. */
+.star.previewing {z-index:220!important;opacity:1!important}
 .star.previewing img {opacity:1;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;touch-action:none}
 .star.previewing:after {display:none}
 @media(max-width:700px) and (max-height:640px){
