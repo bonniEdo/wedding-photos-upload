@@ -4,51 +4,45 @@ import vm from 'node:vm';
 
 const element={addEventListener(){},style:{},clientWidth:900,clientHeight:450};
 const ctx=vm.createContext({
-  drawDust(){},
+  disk:{x:.44,y:.35,side:-.11,rise:.19},drawDust(){},
   document:{getElementById:()=>element},window:element,matchMedia:()=>({matches:false})
 });
 vm.runInContext(readFileSync(new URL('../assets/people-sphere.js',import.meta.url),'utf8'),ctx);
 const star={u:0,v:0,z:1,button:{style:{}}};
 ctx.star=star;
 vm.runInContext('width=900;height=450;orbit={stars:[star],edges:[]};paint()',ctx);
-const initial=[star.px,star.py,star.depth];
-const quarter=Math.PI/2*900/2.8;
+const initial=star.button.style.opacity;
 for(const direction of [1,-1]){
   for(let i=0;i<5;i++){
-    for(let j=0;j<4;j++){
-      ctx.rotate(direction*quarter);
+    for(const position of [450+396*direction,549,450-396*direction,351]){
+      ctx.rotate(direction*Math.PI/2*900/2.8);
       ctx.paint();
-      assert.ok(star.px>0 && star.px<900 && star.py>0 && star.py<450);
+      assert.ok(Math.abs(star.px-position)<1e-6);
     }
-    assert.ok(Math.abs(star.px-initial[0])<1e-6);
-    assert.ok(Math.abs(star.py-initial[1])<1e-6);
-    assert.ok(Math.abs(star.depth-initial[2])<1e-6);
+    assert.ok(Math.abs(star.button.style.opacity-initial)<1e-6);
   }
 }
 
-// Seen edge-on, every point on the midplane follows the same diagonal.
-ctx.rotate(0,900);
-for(let i=0;i<8;i++){
-  ctx.rotate(quarter/2);
-  ctx.paint();
-  assert.ok(Math.abs(star.py-225-(star.px-450)*Math.tan(.22))<1e-6);
-}
-// Looking straight down, the projected radius stays constant.
-ctx.rotate(0,-900);
-for(let i=0;i<8;i++){
-  ctx.rotate(quarter/2);
-  ctx.paint();
-  assert.ok(Math.abs(Math.hypot(star.px-450,star.py-225)-202.5)<1e-6);
-}
-const startX=star.px;
+// After pitching 90 degrees, the front point reaches the lower pole.
+// A sideways drag should still turn the globe around the screen's Y axis.
+ctx.rotate(0,Math.PI/2*450/2.8);
+ctx.paint();
+assert.ok(Math.abs(star.py-450*.75)<1e-6);
+ctx.rotate(Math.PI/2*900/2.8);
+ctx.paint();
+assert.ok(Math.abs(star.py-450*.75)<1e-6);
+ctx.rotate(-Math.PI/2*900/2.8,-Math.PI/2*450/2.8);
+ctx.paint();
+assert.ok(Math.abs(star.depth-1)<1e-6);
+
 ctx.performance={now:()=>100};
 ctx.cancelAnimationFrame=ctx.requestAnimationFrame=()=>{};
 ctx.document.querySelector=()=>null;
 vm.runInContext('nextPreview=10000;stop()',ctx);
 ctx.idleTick(4099);
-assert.ok(Math.abs(star.px-startX)<1e-6);
+assert.ok(Math.abs(star.px-351)<1e-6);
 ctx.idleTick(4132);
-assert.ok(star.px>startX);
+assert.ok(star.px>351);
 const afterResume=star.px;
 element.inert=true;
 ctx.idleTick(4170);
