@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="satin" x1="0" y1="0" x2="0.7" y2="1">
+      <stop offset=".18" stop-color="#0a0806" stop-opacity="0"/>
+      <stop offset=".48" stop-color="#7b5d41" stop-opacity=".11"/>
+      <stop offset=".58" stop-color="#fbd598" stop-opacity=".22"/>
+      <stop offset=".63" stop-color="#967252" stop-opacity=".12"/>
+      <stop offset=".84" stop-color="#100e0d" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="thread" gradientUnits="userSpaceOnUse" x1="0" y1="565" x2="750" y2="0">
+      <stop stop-color="#ffdca1" stop-opacity=".15"/>
+      <stop offset=".2" stop-color="#ffdfa4" stop-opacity=".85"/>
+      <stop offset=".48" stop-color="#e7ad78" stop-opacity=".18"/>
+      <stop offset=".8" stop-color="#ffe5c0" stop-opacity=".46"/>
+      <stop offset="1" stop-color="#ffc6a6" stop-opacity="0"/>
+    </linearGradient>
+    <g id="pleat" fill="none" stroke="url(#thread)">
+      <path d="M-90 390 C355 925 460 35 930 -80"/>
+      <path d="M-90 410 C350 904 480 20 930 -80"/>
+      <path d="M-90 430 C345 883 500 5 930 -80"/>
+      <path d="M-90 450 C340 862 520 -10 930 -80"/>
+      <path d="M-90 470 C335 841 540 -25 930 -80"/>
+      <path d="M-90 490 C330 820 560 -40 930 -80"/>
+    </g>
+    <g id="silk">
+      <path fill="url(#satin)" d="M-100 405 C380 940 437 57 920 -80 H-100Z"/>
+      <path fill="url(#satin)" opacity=".62" d="M-100 698 C384 371 560 155 890 -80 H-100Z"/>
+      <path fill="url(#satin)" opacity=".5" d="M-100 404 C202 1015 577 9 1010 -80 H-100Z"/>
+      <use href="#pleat" opacity=".54"/>
+      <use href="#pleat" opacity=".25" transform="rotate(-6 240 545)"/>
+      <use href="#pleat" opacity=".13" transform="rotate(-13 240 545)"/>
+      <path d="M-100 405 C380 940 437 57 920 -80" stroke="url(#thread)" stroke-width="1.6" fill="none"/>
+    </g>
+  </defs>
+  <use href="#silk"/>
+  <use href="#silk" transform="rotate(180 800 500)" opacity=".76"/>
+</svg>
