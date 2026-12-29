@@ -14,7 +14,9 @@
   let morphing = false, morphVersion = 0, morphFrame = 0, viewAnimations = [];
   let onSelect = () => {}, photoURL = null;
   const pointers = new Map();
-  let lastPinch = 0;
+  let lastPinch = 0, velocityX = 0, velocityY = 0, lastMove = 0;
+  function stopMomentum() { velocityX = velocityY = 0; }
+  function coasting() { return Math.abs(velocityX)+Math.abs(velocityY) > .00004; }
   const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
   const shortestAngle = (from, to) => from + ((to - from + Math.PI) % TAU + TAU) % TAU - Math.PI;
   function stemLengthFor(id) {
@@ -62,6 +64,109 @@
   }
 
   const compact = matchMedia('(max-width: 800px), (pointer: coarse)');
+  // Keep all line work on the same surface so even translucent faces occlude it.
+  function beginSky(core) {
+    if (!ctx) return;
+    ctx.clearRect(0,0,width,height);
+    ctx.strokeStyle = 'rgba(151,184,218,.095)';
+    ctx.lineWidth = .8;
+    const span = Math.min(width * (compact.matches ? .45 : .35), height * .83);
+    for (const [rx,ry,tilt] of [[span,height*.30,-.40],[span*.84,height*.21,.42]]) {
+      ctx.beginPath();
+      ctx.ellipse(width/2,height*.47,rx,ry,tilt,0,TAU);
+      ctx.stroke();
+    }
+    cutouts = new Path2D();
+    maskCircle(width/2,height*.47,core+5);
+  }
+  let cutouts;
+  function maskCircle(x,y,r) {
+    cutouts.moveTo(x+r,y);
+    cutouts.arc(x,y,r,0,TAU);
+    cutouts.closePath();
+  }
+  function connect(x,y,r,core,alpha,highlight,spark) {
+    if (!ctx) return;
+    maskCircle(x,y,r+4);
+    const cx=width/2, cy=height*.47;
+    const distance=Math.hypot(x-cx,y-cy);
+    const length=distance-core-r-14;
+    if (length<=0) return;
+    const ux=(x-cx)/distance, uy=(y-cy)/distance;
+    const startX=cx+ux*(core+7), startY=cy+uy*(core+7);
+    ctx.globalAlpha=alpha*Math.min(1,length/24);
+    ctx.lineWidth=highlight ? 1.2 : .8;
+    ctx.strokeStyle=highlight ? '#f5d693' : '#a4c9ec';
+    ctx.beginPath();
+    ctx.moveTo(startX,startY);
+    ctx.lineTo(startX+ux*length,startY+uy*length);
+    ctx.stroke();
+    if ((highlight||spark) && length>28) {
+      ctx.fillStyle=highlight ? '#ffedbc' : '#bfd9f6';
+      ctx.beginPath();
+      ctx.arc(startX+ux*length*.6,startY+uy*length*.6,highlight?2:1.25,0,TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha=1;
+  }
+  function finishSky() {
+    if (!ctx) return;
+    // Nonzero winding masks the union, including where two portraits overlap.
+    ctx.globalCompositeOperation='destination-out';
+    ctx.fill(cutouts);
+    ctx.globalCompositeOperation='source-over';
+  }
+  // Resolve nearby silhouettes in screen space, leaving the 3D rotation intact.
+  // Carry the previous offset forward to keep crossing portraits on stable paths.
+  function spacePortraits(core, dt, immediate) {
+    const decay = immediate ? 0 : Math.exp(-dt/145);
+    const points = nodes.map(node => {
+      const p = node.screen;
+      p.x += node.dx*decay;
+      p.y += node.dy*decay;
+      return p;
+    });
+    const passes = nodes.length>80 ? 1 : 4;
+    for (let pass=0; pass<passes; pass++) {
+      points.sort((a,b)=>(a.x-a.r)-(b.x-b.r));
+      for (let i=0; i<points.length; i++) {
+        const a=points[i];
+        // Sweep from left to right. Bound the work for very crowded albums.
+        for (let j=i+1; j<points.length && j<=i+20; j++) {
+          const b=points[j];
+          if (b.x-b.r>a.x+a.r+16) break;
+          const dx=b.x-a.x, dy=b.y-a.y;
+          const separation=a.r+b.r+7;
+          const distance=Math.hypot(dx,dy);
+          if (distance>=separation) continue;
+          const push=(separation-distance)*.88;
+          const x=distance ? dx/distance : 1, y=distance ? dy/distance : 0;
+          const share=a.active ? 0 : b.active ? 1 : .5;
+          a.x-=x*push*share; a.y-=y*push*share;
+          b.x+=x*push*(1-share); b.y+=y*push*(1-share);
+        }
+      }
+      for (const p of points) {
+        if (p.focused) continue;
+        const dx=p.x-width/2, dy=p.y-height*.47;
+        const d=Math.hypot(dx,dy);
+        const reach=core+p.r+12;
+        if (d<reach && d>0) {
+          p.x+=dx*(reach-d)/d;
+          p.y+=dy*(reach-d)/d;
+        }
+      }
+    }
+    for (const node of nodes) {
+      const p=node.screen;
+      const limit=p.focused ? 0 : Math.min(64,radius*.34);
+      const dx=p.x-p.originX, dy=p.y-p.originY;
+      const factor=Math.min(1,limit/Math.max(1,Math.hypot(dx,dy)));
+      node.dx=dx*factor; node.dy=dy*factor;
+      p.x=p.originX+node.dx; p.y=p.originY+node.dy;
+    }
+  }
+
   function draw(time, force = false) {
     frame = 0;
     if (!force && (document.hidden || !visible || listMode || morphing)) { lastTime = 0; return; }
@@ -72,13 +177,22 @@
     }
     const dt = lastTime ? Math.min(time-lastTime, 50) : 16;
     lastTime = time;
-    const ease = force || reducedMotion.matches ? 1 : 1-Math.exp(-dt/110);
+    if (!force && !dragging && coasting()) {
+      const decay=Math.exp(-dt/245);
+      targetYaw+=velocityX*245*(1-decay);
+      targetPitch+=velocityY*245*(1-decay);
+      velocityX*=decay;
+      velocityY*=decay;
+      if (!coasting()) stopMomentum();
+    }
+    const ease = force || reducedMotion.matches ? 1 : 1-Math.exp(-dt/(dragging?36:90));
     if (!force && autoRotate && !dragging && !selected && !hovered && time-interactionTime > 1600) targetYaw += dt*.000055;
     yaw += (targetYaw-yaw)*ease; pitch += (targetPitch-pitch)*ease; zoom += (targetZoom-zoom)*ease;
-    ctx?.clearRect(0, 0, width, height);
+
     const active = selected || hovered;
-    const density = clamp(Math.sqrt(65/Math.max(nodes.length, 1)), .5, 1);
+    const density = clamp(Math.sqrt(Math.min(65,radius*radius/950)/Math.max(nodes.length, 1)), .5, 1);
     const coreRadius = el('couple').offsetWidth*.5*zoom;
+    beginSky(coreRadius);
     for (const node of nodes) {
       let p = project(node.point);
       const isActive = node.person.id === active;
@@ -92,39 +206,38 @@
       if (node.person.id !== selected) p = avoidCouple(node, p, scale, coreRadius);
       else node.avoidSide = 0;
       node.depth = p.z;
+      node.screen = {...p,originX:p.x,originY:p.y,scale,r:24*scale+3,
+        active:isActive,focused:node.person.id===selected};
+    }
+    spacePortraits(coreRadius,dt,force||reducedMotion.matches);
+    for (const node of nodes) {
+      const p=node.screen;
+      const {scale,active:isActive}=p;
       // Top half of the button is the face; its lower half contains the count.
       node.button.style.transform = `translate(${p.x-31}px,${p.y-24}px) scale(${scale})`;
       node.button.style.transformOrigin = '31px 24px';
       node.button.style.zIndex = isActive ? '1800' : String(1000+Math.round(p.z*400));
-      node.button.style.opacity = active && !isActive ? '.22' : String(.45+(p.z+1)*.275);
+      node.button.style.opacity = isActive ? '1' : String((active ? .38 : .76)+clamp(p.z,-1,1)*.20);
       node.button.classList.toggle('active', isActive);
+      node.button.classList.toggle('distant', p.z < -.12);
       node.count.style.fontSize = `${10/node.scale}px`;
       node.count.style.lineHeight = `${14/node.scale}px`;
-      const onscreen = p.x > -35 && p.x < width+35 && p.y > -35 && p.y < height+35;
+      const onscreen = p.x > -p.r && p.x < width+p.r && p.y > -p.r && p.y < height+p.r;
       node.button.style.visibility = onscreen ? 'visible' : 'hidden';
-      if (ctx) {
-        const alpha = active ? (isActive ? .85 : .055) : .10+(p.z+1)*.14;
-        const gradient = ctx.createLinearGradient(width/2, height*.47, p.x, p.y);
-        gradient.addColorStop(0, `rgba(230,211,166,${alpha*.7})`);
-        gradient.addColorStop(1, isActive ? `rgba(241,218,163,${alpha})` : `rgba(147,186,221,${alpha})`);
-        ctx.strokeStyle = gradient; ctx.lineWidth = isActive ? 1.3 : .65;
-        ctx.beginPath(); ctx.moveTo(width/2, height*.47); ctx.lineTo(p.x, p.y); ctx.stroke();
-        if (isActive || node.index % 7 === 0) {
-          ctx.fillStyle = isActive ? '#efd7a5' : '#abc9de';
-          ctx.globalAlpha = alpha;
-          ctx.beginPath(); ctx.arc(width/2+(p.x-width/2)*.63, height*.47+(p.y-height*.47)*.63, 1.3, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
-        }
-      }
+      const alpha = active ? (isActive ? .88 : .06) : .18+p.z*.10;
+      connect(p.x,p.y,24*scale,coreRadius,alpha,isActive,node.index%7===0);
     }
+    finishSky();
     el('couple').style.opacity = selected ? '.15' : hovered ? '.65' : '1';
     el('couple').style.transform = `scale(${zoom})`;
     // Stop idle rendering when rotation is paused or reduced motion is requested.
     const settling = Math.abs(targetYaw-yaw)+Math.abs(targetPitch-pitch)+Math.abs(targetZoom-zoom) > .0001 || nodes.some(n => Math.abs(n.scale-((n.person.id === active) ? (selected ? 2.65 : 1.85) : n.weight)) > .001);
-    if ((autoRotate && nodes.length && !selected && !hovered) || settling || dragging) wake();
+    if ((autoRotate && nodes.length && !selected && !hovered) || settling || dragging || coasting()) wake();
   }
 
   function wake() { if (!frame && !document.hidden && visible && !listMode && !morphing) frame = requestAnimationFrame(draw); }
   function reset() {
+    stopMomentum();
     selected = null; hovered = null; targetZoom = 1;
     sphere.parentElement.classList.remove('is-focused');
     el('focusCard').hidden = true;
@@ -135,6 +248,7 @@
     if (listMode || morphing) return;
     const node = nodes.find(n => n.person.id === id);
     if (!node) return;
+    stopMomentum();
     selected = id; hovered = null;
     sphere.parentElement.classList.add('is-focused');
     const p = node.point;
@@ -173,12 +287,12 @@
       }
       const count = document.createElement('span'); count.className = 'count'; count.textContent = `${person.count} 張`;
       button.append(wrap, count);
-      button.addEventListener('pointerenter', event => { if (event.pointerType === 'touch' || dragging || selected || listMode || morphing) return; hovered = person.id; wake(); });
+      button.addEventListener('pointerenter', event => { if (event.pointerType === 'touch' || coasting() || dragging || selected || listMode || morphing) return; hovered = person.id; wake(); });
       button.addEventListener('pointerleave', () => { if (hovered === person.id) { hovered = null; interactionTime = performance.now(); wake(); } });
       button.addEventListener('focus', () => { if (!selected && !listMode && !morphing) { hovered = person.id; wake(); } });
       button.addEventListener('blur', () => { if (hovered === person.id) { hovered = null; wake(); } });
       button.addEventListener('click', event => { if (morphing || (!listMode && moved && event.detail !== 0)) return; if (listMode) onSelect(person.id); else focus(person.id); });
-      nodes.push({person, index, point:{x: r*Math.cos(theta)*stemLength, y:y*stemLength, z:r*Math.sin(theta)*stemLength}, button, count, scale:1, avoidSide:0, avoidBias:((stemLength-.76)/.4-.5)*.32});
+      nodes.push({person, index, point:{x: r*Math.cos(theta)*stemLength, y:y*stemLength, z:r*Math.sin(theta)*stemLength}, button, count, dx:0, dy:0, scale:1, avoidSide:0, avoidBias:((stemLength-.76)/.4-.5)*.32});
       fragment.append(button);
     });
     el('spherePeople').replaceChildren(); el('people').replaceChildren();
@@ -221,17 +335,14 @@
     if (!morphing || version !== morphVersion) return;
     if (ctx) {
       const bounds = sphere.getBoundingClientRect();
-      ctx.clearRect(0, 0, width, height);
+      const core=el('couple').getBoundingClientRect().width/2;
+      beginSky(core);
       for (const node of nodes) {
         const avatar = node.button.querySelector('.avatar-wrap').getBoundingClientRect();
         const x = avatar.x+avatar.width/2-bounds.x, y = avatar.y+avatar.height/2-bounds.y;
-        const alpha = .1+((node.depth ?? 0)+1)*.14;
-        const gradient = ctx.createLinearGradient(width/2, height*.47, x, y);
-        gradient.addColorStop(0, `rgba(230,211,166,${alpha*.7})`);
-        gradient.addColorStop(1, `rgba(147,186,221,${alpha})`);
-        ctx.strokeStyle = gradient; ctx.lineWidth = .65;
-        ctx.beginPath(); ctx.moveTo(width/2, height*.47); ctx.lineTo(x, y); ctx.stroke();
+        connect(x,y,avatar.width/2,core,.18+(node.depth??0)*.1,false,false);
       }
+      finishSky();
     }
     morphFrame = requestAnimationFrame(() => drawMorphConnections(version));
   }
@@ -241,7 +352,7 @@
       rect:node.button.querySelector('.avatar-wrap').getBoundingClientRect(),
       opacity:getComputedStyle(node.button).opacity,
     }]));
-    const decorations = [canvas, el('couple'), ...sphere.querySelectorAll('.orbit, .couple-title')];
+    const decorations = [canvas, el('couple'), sphere.querySelector('.couple-title')];
     const decorationOpacity = decorations.map(element => getComputedStyle(element).opacity);
     finishMorph();
     cancelAnimationFrame(frame); frame = 0;
@@ -296,19 +407,20 @@
     Promise.allSettled(viewAnimations.map(animation => animation.finished)).then(() => finishMorph(version));
   }
   function rotate(dx, dy) {
+    if (!dragging) stopMomentum();
     if (listMode || morphing) return;
     if (selected) reset();
     hovered = null; targetYaw += dx; targetPitch += dy;
     interactionTime = performance.now(); wake();
   }
-  function changeZoom(amount) { targetZoom = clamp(targetZoom+amount, .65, 1.7); interactionTime = performance.now(); wake(); }
+  function changeZoom(amount) { stopMomentum(); targetZoom = clamp(targetZoom+amount, .65, 1.7); interactionTime = performance.now(); wake(); }
 
   sphere.addEventListener('wheel', event => {
     event.preventDefault();
     if (event.ctrlKey) changeZoom(-event.deltaY*.005);
     else {
       const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
-      rotate(0, clamp((event.deltaY+event.deltaX)*units, -200, 200)*.0035);
+      rotate(clamp(event.deltaX*units,-200,200)*.0035, clamp(event.deltaY*units,-200,200)*.0035);
     }
   }, {passive:false});
   let lastScroll = window.scrollY;
@@ -318,28 +430,49 @@
   }, {passive:true});
   sphere.addEventListener('pointerdown', event => {
     if (listMode || morphing || event.button !== 0 || event.target.closest('#couplePhoto, a')) return;
-    pointers.set(event.pointerId, {x:event.clientX, y:event.clientY});
-    moved = false; dragging = true; lastPinch = 0; sphere.classList.add('dragging');
-    // Keep taps on portrait buttons native; capture only after a drag begins.
-    interactionTime = performance.now(); wake();
+    stopMomentum();
+    lastMove=event.timeStamp;
+    pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    moved=pointers.size>1;
+    dragging=true;
+    lastPinch=0;
+    sphere.classList.add('dragging');
+    interactionTime=performance.now();
+    wake();
   });
   sphere.addEventListener('pointermove', event => {
     const previous = pointers.get(event.pointerId);
     if (!previous) return;
     const dx = event.clientX-previous.x, dy = event.clientY-previous.y;
-    if (Math.hypot(dx,dy) > 2) { moved = true; sphere.setPointerCapture(event.pointerId); }
-    pointers.set(event.pointerId, {x:event.clientX, y:event.clientY});
+    // Measure the total distance from pointerdown, including very slow drags.
+    if (!moved && Math.hypot(dx,dy)<4) return;
+    moved=true;
+    if (!sphere.hasPointerCapture(event.pointerId)) sphere.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
     if (pointers.size === 2) {
-      const [a,b] = [...pointers.values()]; const distance = Math.hypot(a.x-b.x,a.y-b.y);
+      const [a,b] = [...pointers.values()];
+      const distance = Math.hypot(a.x-b.x,a.y-b.y);
       if (lastPinch) changeZoom((distance-lastPinch)*.006);
-      lastPinch = distance; moved = true;
-    } else if (moved) rotate(dx*.006, -dy*.005);
+      lastPinch = distance;
+    } else if (pointers.size===1) {
+      const elapsed=Math.max(8,event.timeStamp-lastMove);
+      const x=dx*.006, y=-dy*.005;
+      rotate(x,y);
+      const blend=1-Math.exp(-elapsed/35);
+      velocityX+=(clamp(x/elapsed,-.004,.004)-velocityX)*blend;
+      velocityY+=(clamp(y/elapsed,-.004,.004)-velocityY)*blend;
+    }
+    lastMove=event.timeStamp;
   });
   function endPointer(event) {
-    pointers.delete(event.pointerId); lastPinch = 0;
+    if (!pointers.delete(event.pointerId)) return;
+    lastPinch=0;
     if (sphere.hasPointerCapture(event.pointerId)) sphere.releasePointerCapture(event.pointerId);
-    dragging = pointers.size > 0; sphere.classList.toggle('dragging', dragging);
-    interactionTime = performance.now(); wake();
+    dragging = pointers.size > 0;
+    if (dragging || event.type==='pointercancel' || reducedMotion.matches || event.timeStamp-lastMove>75) stopMomentum();
+    sphere.classList.toggle('dragging',dragging);
+    interactionTime=performance.now();
+    wake();
   }
   window.addEventListener('pointerup', endPointer);
   window.addEventListener('pointercancel', endPointer);
@@ -357,7 +490,7 @@
   };
   el('closeFocus').onclick = () => { reset(); sphere.focus({preventScroll:true}); };
   el('openAlbum').onclick = () => { if (selected) onSelect(selected); };
-  reducedMotion.addEventListener('change', () => { autoRotate = !reducedMotion.matches; if (reducedMotion.matches) finishMorph(); wake(); });
+  reducedMotion.addEventListener('change', () => { autoRotate = !reducedMotion.matches; if (reducedMotion.matches) { stopMomentum(); finishMorph(); } wake(); });
 
   function coupleError(message = '') {
     el('coupleStatus').textContent = message;
