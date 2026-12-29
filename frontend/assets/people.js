@@ -68,13 +68,22 @@ function selectStar(id){
   drawFriends();
   $('closeFocus').focus({preventScroll:true});
 }
+let renderedData;
 function resize(){
   if(!stage.clientWidth||!stage.clientHeight)return;
-  graph=constellation(data.people,data.connections||[],stage.clientWidth,stage.clientHeight);
-  drawStars(graph);
+  // Reuse the live portrait nodes when returning from a detail or album.
+  const changed=renderedData!==data;
+  if(changed){
+    graph=constellation(data.people,data.connections||[],stage.clientWidth,stage.clientHeight);
+    drawStars(graph);
+    renderedData=data;
+  }
   if(selected && !graph.byId.has(selected)) overview();
   if(selected)drawFriends();
-  paint();
+  if(changed || !sky.inert){
+    resizeSky();
+    paint();
+  }
 }
 new ResizeObserver(resize).observe(stage);
 function overview(showList=false){
@@ -88,7 +97,7 @@ function overview(showList=false){
   list.hidden=!showList;
   $('listView').textContent=showList?'✦ 返回星空':'⠿ 人物列表';
   if(showList)reveal(list);
-  else {stop();reveal(sky);}
+  else stop();
   const url=new URL(location.href);
   if(showList)url.searchParams.set('view','list');else url.searchParams.delete('view');
   history.replaceState(showList?{list:true}:null,'',url);

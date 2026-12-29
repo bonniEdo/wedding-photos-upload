@@ -231,16 +231,22 @@ surface.onkeydown=e=>{
   }
   if(['+','=','-'].includes(e.key)) zoomBy(e.key==='-'?.8:1.25);
 };
+function resizeSky(force=false){
+  if(!force && width===sky.clientWidth && height===sky.clientHeight)return;
+  width=sky.clientWidth;
+  height=sky.clientHeight;
+  prepareDust(width,height);
+  for(const s of orbit.stars){
+    s.button.style.setProperty('--size',Math.min(width<600?7:11,2+Math.log2(s.person.count+1)*1.15)+'px');
+  }
+}
 function drawStars(graph){
   previews.clear();
   loadingGuest=null;
   nextPreview=0;
   $('stars').replaceChildren();
   orbit=graph;
-  width=sky.clientWidth;
-  height=sky.clientHeight;
   map.style.setProperty('--ray-scale',rayScale);
-  prepareDust(width,height);
   for(const [i,s] of graph.stars.entries()){
     const button=document.createElement('button');
     button.className='star';
@@ -251,10 +257,10 @@ function drawStars(graph){
     s.v=.16*Math.sin(i*4.1);
     s.u=radius*Math.cos(phase);
     s.z=radius*Math.sin(phase);
-    button.style.setProperty('--size',Math.min(width<600?7:11,2+Math.log2(s.person.count+1)*1.15)+'px');
     button.style.animationDelay=-(i%13)*.37+'s';
     button.setAttribute('aria-label','第 '+(i+1)+' 位賓客，'+s.person.count+' 張照片');
     button.onclick=()=>selectStar(s.person.id);
     $('stars').append(button);
   }
+  resizeSky(true);
 }
