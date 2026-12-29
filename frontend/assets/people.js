@@ -56,6 +56,8 @@ $('more').onclick=()=>{
 function selectStar(id){
   const star=graph.byId.get(id);
   if(!star)return;
+  if(!history.state?.starView)history.pushState({starView:id},'',location.href);
+  else if(history.state.starView!==id)history.replaceState({starView:id},'',location.href);
   stop();request?.abort();selected=id;page=0;
   list.hidden=true;
   $('listView').textContent='⠿ 人物列表';
@@ -86,10 +88,10 @@ function overview(showList=false){
   list.hidden=!showList;
   $('listView').textContent=showList?'✦ 返回星空':'⠿ 人物列表';
   if(showList)reveal(list);
-  else {resetMap();reveal(sky);}
+  else {stop();reveal(sky);}
   const url=new URL(location.href);
   if(showList)url.searchParams.set('view','list');else url.searchParams.delete('view');
-  history.replaceState(null,'',url);
+  history.replaceState(showList?{list:true}:null,'',url);
   resize();
 }
 async function refresh(){
@@ -184,11 +186,20 @@ async function saveAll(items){
 }
 $('find').onclick=()=>$('finder').showModal();
 $('dismiss').onclick=()=>$('finder').close();
-$('back').onclick=$('closeFocus').onclick=()=>overview();
+function returnToSky(){
+  if(history.state?.starView)history.back();
+  else overview();
+}
+window.addEventListener('popstate',event=>{
+  const id=event.state?.starView;
+  if(id && graph?.byId.has(id))selectStar(id);
+  else overview();
+});
+$('back').onclick=$('closeFocus').onclick=returnToSky;
 $('listView').onclick=()=>overview(list.hidden);
 $('refresh').onclick=refresh;
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&!document.querySelector('dialog[open]'))overview();
+  if(e.key==='Escape'&&!document.querySelector('dialog[open]'))returnToSky();
 });
 const couple=$('coupleImage');
 couple.onload=()=>couple.hidden=false;

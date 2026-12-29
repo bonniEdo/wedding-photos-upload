@@ -42,6 +42,8 @@ h1,h2,p {margin:0;font-weight:500}
 #friends button {white-space:nowrap;--face:clamp(46px,7svh,78px);font-size:13px}
 #friends img {margin-bottom:5px;border-width:1px}
 #more {background:#071835de;position:absolute;right:6%;bottom:0;font-size:13px}
+#closeFocus {left:0;right:auto;font:inherit;font-size:14px;background:#061735ed;border:1px solid #eacc93;padding:0 12px}
+#stage.focused ~ .tools #hint {display:none}
 .close {position:absolute;top:0;right:0;font:28px Georgia;border:0;z-index:3}
 #listPanel,.memories,#finder {background:#051530ed;border:1px solid #dab373a1;border-radius:16px;padding:22px;overflow:auto;color:#ffe3b0}
 #people {display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:18px;margin-top:20px}
