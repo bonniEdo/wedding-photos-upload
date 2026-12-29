@@ -11,7 +11,7 @@ from core import atomic_json, empty_state, add_photo, similarity, merge_people, 
 from face_engine import EngineConfig, FaceEngine, persist_analysis
 from matching import MatchConfig
 from regroup import plan_groups, apply_groups, restore_groups
-from face_state import face_id, face_map, latest_operation, revision
+from face_state import advance, face_id, face_map, latest_operation, revision
 from reviews import (build_reviews, face_view, fingerprint, operation_history, reassign_faces,
                      resolve_review, revoke_constraint, undo_correction)
 from search_index import SearchCache
@@ -191,7 +191,7 @@ def health():
     with state_lock:
         ids = {p.stem for p in (DATA/'jobs').glob('*.json')}
         failed = sum(e.get('attempts',0)>=3 for e in state['errors'].values())
-        return {'ok': True, 'photos': len(state['photos']), 'people': sum(bool(p['photo_ids']) for p in state['people'].values()),
+        return {'ok': True, 'photos': len(state['photos']), 'people': sum(1 for _ in public_people(state)),
                 'pending': len(ids-set(state['photos']))-failed, 'failed': failed,
                 'withoutFaces': sum(not p['faces'] for p in state['photos'].values()),
                 'partialPhotos': sum(p.get('analysis', {}).get('partial', False) for p in state['photos'].values()),
@@ -206,12 +206,19 @@ def people():
     return constellation(source)
 
 
+def public_people(source):
+    hidden = set(source.get('hidden_people', []))
+    for pid, person in source['people'].items():
+        if person['photo_ids'] and pid not in hidden:
+            yield pid, person
+
+
 def constellation(source):
     from collections import Counter
     from itertools import combinations
     people = [{'id': pid, 'thumbnail': f'/api/face/thumbs/{p["thumbnail"]}',
                'count': len(p['photo_ids'])}
-              for pid, p in source['people'].items() if p['photo_ids']]
+              for pid, p in public_people(source)]
     visible = {p['id'] for p in people}
     counts = Counter()
     for photo in source['photos'].values():
@@ -226,7 +233,7 @@ def portrait(person_id: str):
     """Only expose the crop matching the current album cover."""
     with state_lock:
         person = state['people'].get(person_id)
-        if not person or not person['photo_ids'] or not person.get('thumbnail'):
+        if person_id in state.get('hidden_people', []) or not person or not person['photo_ids'] or not person.get('thumbnail'):
             raise HTTPException(404, '找不到人物')
         cover = person['thumbnail']
         crop = next((face.get('crop') for pid in person['photo_ids']
@@ -243,10 +250,15 @@ def portrait(person_id: str):
 
 @app.get('/people/{person_id}/photos')
 def album(person_id: str):
+    return read_album(person_id, allow_hidden=False)
+
+
+def read_album(person_id, allow_hidden):
     with state_lock:
         person_id = resolve_person(state, person_id)
         person = state['people'].get(person_id)
-        if not person: raise HTTPException(404, '找不到人物相簿')
+        if not person or (not allow_hidden and person_id in state.get('hidden_people', [])):
+            raise HTTPException(404, '找不到人物相簿')
         return {'ok': True, 'photos': [{'id': pid, 'name': state['photos'][pid]['name'],
                  'url': f'/api/photos/{pid}/image'} for pid in person['photo_ids']]}
 
@@ -386,16 +398,43 @@ def lookup_snapshot():
             lookup_source = source
         return source, lookup_catalog
 
+@app.get('/admin/people/{person_id}/photos', dependencies=[Depends(require_admin)])
+def admin_album(person_id: str):
+    return read_album(person_id, allow_hidden=True)
+
+
 @app.get('/admin/people', dependencies=[Depends(require_admin)])
 def admin_people():
     with state_lock:
+        hidden = set(state.get('hidden_people', []))
         return {'ok': True, 'regroup': regroup_info(), 'people': [{'id': pid, 'thumbnail': f'/api/face/thumbs/{p["thumbnail"]}',
-                'count': len(p['photo_ids']), 'merged': p.get('manually_merged', False),
+                'count': len(p['photo_ids']), 'merged': p.get('manually_merged', False), 'hidden': pid in hidden,
                 'provisional': p.get('provisional', False)} for pid,p in state['people'].items() if p['photo_ids']],
                 'revision': revision(state), 'operations': operation_history(state),
                 'history': [{'id': e['id'], 'created_at': e['created_at'], 'merged_count': len(e['people']),
                              'can_undo': bool(latest_operation(state) and latest_operation(state)['id']==e['id'])}
                             for e in state.get('merge_history', [])]}
+
+class VisibilityRequest(VersionedRequest):
+    person_ids: list[str] = Field(min_length=1, max_length=500)
+    hidden: bool = Field(strict=True)
+
+
+@app.post('/admin/people/visibility', dependencies=[Depends(require_admin)])
+def admin_visibility(body: VisibilityRequest):
+    def apply(updated):
+        ids = set(body.person_ids)
+        if len(ids) != len(body.person_ids) or any(
+                not updated['people'].get(pid, {}).get('photo_ids') for pid in ids):
+            raise ValueError('人物重複或已變更，請重新整理後再選擇')
+        hidden = set(updated.get('hidden_people', []))
+        changed = ids - hidden if body.hidden else ids & hidden
+        if changed:
+            updated['hidden_people'] = sorted(hidden | ids if body.hidden else hidden - ids)
+            advance(updated)
+        return {'changed': len(changed), 'hidden': body.hidden}
+    return mutate(body, 'visibility', apply)
+
 
 @app.post('/admin/merge', dependencies=[Depends(require_admin)])
 def admin_merge(body: MergeRequest):

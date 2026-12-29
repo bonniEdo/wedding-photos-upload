@@ -59,6 +59,8 @@ module.exports=function attachAdmin(app,{guest,password,secureCookie,faceURL,dri
       res.send(image?Buffer.from(await upstream.arrayBuffer()):await upstream.text());
     }catch(e){res.status(503).json({ok:false,message:'人臉服務暫時無法使用，請確認 Python 服務已啟動'});}
   }
+  app.post('/api/admin/people/visibility',express.json({limit:'64kb'}),(req,res)=>forward(req,res,'/admin/people/visibility'));
+  app.get('/api/admin/people/:id/photos',(req,res)=>forward(req,res,'/admin/people/'+encodeURIComponent(req.params.id)+'/photos'));
   app.get('/api/admin/people',(req,res)=>forward(req,res,'/admin/people'));
   for(const action of ['preview','apply','restore']){
     const route='/admin/regroup/'+action;

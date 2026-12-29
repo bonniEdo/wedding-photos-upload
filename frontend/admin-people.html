@@ -27,7 +27,21 @@
   <p id="reviewStatus" role="status"></p>
   <div id="wallItems"></div>
   <div class="actions"><button id="wallPrev">上一頁</button><button id="wallNext">下一頁</button></div>
-</details><div class="card"><h2>照片雲端備份</h2><div id="backupStatus" class="status" role="status"></div><a id="backupFolder" target="_blank" rel="noopener" hidden>開啟實際備份資料夾 ↗</a><div id="backupProblems" class="note"></div></div><div class="card"><h2>同步 Google Drive 舊照片 ☁️</h2><div class="note">系統會自動讀取你設定的照片資料夾與子資料夾。舊照片下載完成後，會加入人臉分析佇列。</div><div id="driveStatus" class="status" role="status">正在讀取同步狀態…</div><div class="actions"><button id="syncDrive" class="blue">立即同步雲端照片</button><span class="note">一般每 5 分鐘檢查新照片</span></div><div id="driveProblems" class="note"></div></div><div class="card"><h2>選出同一個人</h2><div class="note">勾選 2 個以上大頭貼，再選擇合併後要保留的頭貼。可先查看照片確認。</div><div class="toolbar actions"><span id="selectionCount">已選 0 個</span><button id="clear">清除選擇</button><button id="refresh">重新整理</button><button id="merge" class="blue" disabled>合併人物</button></div><div id="people" class="grid"></div><p id="empty" hidden>目前還沒有大頭貼。上傳照片並完成分析後再回來整理。</p></div>
+</details><div class="card"><h2>照片雲端備份</h2><div id="backupStatus" class="status" role="status"></div><a id="backupFolder" target="_blank" rel="noopener" hidden>開啟實際備份資料夾 ↗</a><div id="backupProblems" class="note"></div></div><div class="card"><h2>同步 Google Drive 舊照片 ☁️</h2><div class="note">系統會自動讀取你設定的照片資料夾與子資料夾。舊照片下載完成後，會加入人臉分析佇列。</div><div id="driveStatus" class="status" role="status">正在讀取同步狀態…</div><div class="actions"><button id="syncDrive" class="blue">立即同步雲端照片</button><span class="note">一般每 5 分鐘檢查新照片</span></div><div id="driveProblems" class="note"></div></div><div class="card"><h2>整理人物</h2>
+<p class="note">疑似路人只按照片張數篩選，請先查看照片確認。隱藏後不再顯示於銀河與人物列表，原照、其他人的相簿與自拍搜尋都會保留。</p>
+<div class="actions">
+  <label for="personFilter">顯示</label>
+  <select id="personFilter">
+    <option value="visible">顯示中</option>
+    <option value="rare">疑似路人（1～2 張）</option>
+    <option value="hidden">已隱藏</option>
+  </select>
+  <span id="filterCount" class="note"></span>
+</div>
+<div class="toolbar actions">
+<button id="selectPeople">全選本頁</button>
+<button id="visibility" disabled>隱藏所選</button>
+<span id="selectionCount">已選 0 個</span><button id="clear">清除選擇</button><button id="refresh">重新整理</button><button id="merge" class="blue" disabled>合併人物</button></div><div id="people" class="grid"></div><p id="empty" hidden>目前還沒有大頭貼。上傳照片並完成分析後再回來整理。</p></div>
 <div id="reviewPanel" class="card"><h2>人工複核</h2><div class="actions"><label for="reviewKind">顯示</label><select id="reviewKind"><option value="duplicate">可能重複人物</option><option value="pending">待確認人臉</option></select><button id="refreshReviews">重新檢查建議</button></div><p id="reviewSummary" class="note" role="status"></p><div id="faceReviews" class="review-grid"></div><button id="moreReviews" hidden>載入更多建議</button><h3>不同人排除紀錄</h3><div id="faceConstraints"></div></div>
 <div id="backfillPanel" class="card"><h2>舊照片補分析</h2><p class="note">保留既有人物與整理紀錄。新偵測到的人臉先列為候選，確認後才加入待確認人物。開始前需完整備份資料；整理人物時可先暫停回填，避免分析更新造成重新整理提示。</p><p id="backfillStatus" class="note" role="status"></p><div class="actions"><button id="startBackfill">開始／繼續回填</button><button id="pauseBackfill">暫停回填</button><button id="retryBackfill">重試未完成任務</button><button id="refreshBackfill">更新回填進度</button></div><div id="backfillJobs"></div><button id="moreBackfill" hidden>載入更多回填任務</button></div>
 <div id="album" class="card" hidden><h2 id="albumTitle">相簿預覽</h2><div class="note">照片分錯人物時，按「檢查人臉」選出要移轉的一張臉。</div><div id="albumPhotos" class="preview"></div></div>

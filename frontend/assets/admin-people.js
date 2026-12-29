@@ -9,7 +9,7 @@ function confirmAction(message){
 }
 $('actionCancel').onclick=()=>$('actionConfirm').close('cancel');
 $('actionAccept').onclick=()=>$('actionConfirm').close('confirm');
-function showLogin(){resetGroups();$('moderation').open=false;$('wallItems').replaceChildren();faceTools.reset();backfillTools.reset();writeRetries.clear();WeddingAPI.setAdminToken(null);loggedIn=false;$('login').hidden=false;$('manager').hidden=true;$('logout').hidden=true;selected.clear();people=[];$('people').replaceChildren();$('albumPhotos').replaceChildren();$('album').hidden=true;albumSequence++;if($('confirm').open)$('confirm').close();if($('actionConfirm').open)$('actionConfirm').close('cancel');}
+function showLogin(){$('personFilter').value='visible';resetGroups();$('moderation').open=false;$('wallItems').replaceChildren();faceTools.reset();backfillTools.reset();writeRetries.clear();WeddingAPI.setAdminToken(null);loggedIn=false;$('login').hidden=false;$('manager').hidden=true;$('logout').hidden=true;selected.clear();people=[];$('people').replaceChildren();$('albumPhotos').replaceChildren();$('album').hidden=true;albumSequence++;if($('confirm').open)$('confirm').close();if($('actionConfirm').open)$('actionConfirm').close('cancel');}
 async function api(route,body){
  const options={method:body===undefined?'GET':'POST',credentials:'same-origin',headers:{'X-Admin-Request':'1'}};
  let retryKey=null;
@@ -25,11 +25,70 @@ async function api(route,body){
  if(retryKey)writeRetries.delete(retryKey);
  if(route==='login'&&data.adminToken)WeddingAPI.setAdminToken(data.adminToken);if(route==='logout')WeddingAPI.setAdminToken(null);return data;
 }
-function selectCount(){ $('selectionCount').textContent=`已選 ${selected.size} 個`;$('merge').disabled=busy||selected.size<2;document.querySelectorAll('.person').forEach(p=>p.classList.toggle('selected',selected.has(p.dataset.id))); }
-function controls(){groupControls();for(const id of ['clear','refresh','logout','confirmMerge','cancel'])$(id).disabled=busy;document.querySelectorAll('.person input,.person button').forEach(e=>e.disabled=busy);selectCount();faceTools.syncBusy();backfillTools.syncBusy();}
-async function preview(person){const seq=++albumSequence;try{const r=await WeddingAPI.request(`/api/face/people/${person.id}/photos`);const d=await r.json();if(!r.ok)throw new Error(d.message||d.detail||'無法讀取相簿');if(seq!==albumSequence||!loggedIn)return;$('album').hidden=false;$('albumTitle').textContent=`相簿預覽 · ${d.photos.length} 張`;$('albumPhotos').replaceChildren();for(const p of d.photos){const link=document.createElement('a');link.href=WeddingAPI.url(p.url);link.target='_blank';link.rel='noopener';const img=document.createElement('img');img.src=WeddingAPI.url(p.url);img.alt='婚禮照片';img.loading='lazy';link.append(img);const card=document.createElement('div');const inspect=document.createElement('button');inspect.textContent='檢查人臉';inspect.onclick=()=>faceTools.openPhoto(p.id);card.append(link,inspect);$('albumPhotos').append(card);}$('album').scrollIntoView({behavior:'smooth'});}catch(e){status(e.message,true);}}
-async function refresh(){const d=await api('people');resetGroups(d.regroup);people=d.people;peopleRevision=d.revision??0;selected=new Set([...selected].filter(id=>people.some(p=>p.id===id)));$('people').replaceChildren();$('empty').hidden=people.length>0;
- for(const [i,p] of people.entries()){const tile=document.createElement('div');tile.className='person';tile.dataset.id=p.id;const label=document.createElement('label');const check=document.createElement('input');check.type='checkbox';check.checked=selected.has(p.id);check.setAttribute('aria-label',`選擇第 ${i+1} 個大頭貼，${p.count} 張照片`);check.onchange=()=>{if(check.checked)selected.add(p.id);else selected.delete(p.id);selectCount();};const img=document.createElement('img');img.src=WeddingAPI.url(p.thumbnail);img.alt='人物大頭貼';img.loading='lazy';const count=document.createElement('div');count.className='count';count.textContent=p.count+' 張'+(p.merged?' · 已合併':'')+(p.provisional?' · 待確認':'');label.append(check,img,count);const view=document.createElement('button');view.className='small';view.textContent='查看照片';view.onclick=()=>preview(p);tile.append(label,view);$('people').append(tile);}
+function selectCount(){
+ const hidden=$('personFilter').value==='hidden';
+ $('visibility').textContent=hidden?'還原所選':'隱藏所選';
+ $('visibility').disabled=busy||!selected.size;
+ $('merge').hidden=hidden;
+ $('selectPeople').disabled=busy||!$('people').childElementCount;
+ $('selectionCount').textContent=`已選 ${selected.size} 個`;$('merge').disabled=busy||selected.size<2;document.querySelectorAll('.person').forEach(p=>p.classList.toggle('selected',selected.has(p.dataset.id))); }
+function controls(){groupControls();for(const id of ['personFilter','clear','refresh','logout','confirmMerge','cancel'])$(id).disabled=busy;document.querySelectorAll('.person input,.person button').forEach(e=>e.disabled=busy);selectCount();faceTools.syncBusy();backfillTools.syncBusy();}
+async function preview(person){const seq=++albumSequence;try{const d=await api('people/'+encodeURIComponent(person.id)+'/photos');if(seq!==albumSequence||!loggedIn)return;$('album').hidden=false;$('albumTitle').textContent=`相簿預覽 · ${d.photos.length} 張`;$('albumPhotos').replaceChildren();for(const p of d.photos){const link=document.createElement('a');link.href=WeddingAPI.url(p.url);link.target='_blank';link.rel='noopener';const img=document.createElement('img');img.src=WeddingAPI.url(p.url);img.alt='婚禮照片';img.loading='lazy';link.append(img);const card=document.createElement('div');const inspect=document.createElement('button');inspect.textContent='檢查人臉';inspect.onclick=()=>faceTools.openPhoto(p.id);card.append(link,inspect);$('albumPhotos').append(card);}$('album').scrollIntoView({behavior:'smooth'});}catch(e){status(e.message,true);}}
+function renderPeople(){
+ const mode=$('personFilter').value;
+ const rows=people.filter(p=>mode==='hidden' ? p.hidden : !p.hidden && (mode!=='rare'||p.count<=2));
+ selected=new Set(rows.filter(p=>selected.has(p.id)).map(p=>p.id));
+ $('filterCount').textContent=rows.length+' 位';
+ $('selectPeople').textContent=rows.length>500?'選取前 500 位':'全選本頁';
+ $('people').replaceChildren();
+ $('empty').hidden=rows.length>0;
+ $('empty').textContent=mode==='hidden'?'目前沒有隱藏的人物。':mode==='rare'?'目前沒有只出現 1～2 張的人物。':'目前沒有顯示中的人物。';
+ for(const [i,p] of rows.entries()){const tile=document.createElement('div');tile.className='person';tile.dataset.id=p.id;const label=document.createElement('label');const check=document.createElement('input');check.type='checkbox';check.checked=selected.has(p.id);check.setAttribute('aria-label',`選擇第 ${i+1} 個大頭貼，${p.count} 張照片`);check.onchange=()=>{if(check.checked)selected.add(p.id);else selected.delete(p.id);selectCount();};const img=document.createElement('img');img.src=WeddingAPI.url(p.thumbnail);img.alt='人物大頭貼';img.loading='lazy';const count=document.createElement('div');count.className='count';count.textContent=p.count+' 張'+(p.merged?' · 已合併':'')+(p.provisional?' · 待確認':'');label.append(check,img,count);const view=document.createElement('button');view.className='small';view.textContent='查看照片';view.onclick=()=>preview(p);tile.append(label,view);$('people').append(tile);}
+ selectCount();
+}
+$('personFilter').onchange=()=>{
+ selected.clear();
+ albumSequence++;
+ $('album').hidden=true;
+ renderPeople();
+};
+$('selectPeople').onclick=()=>{
+ selected.clear();
+ for(const checkbox of $('people').querySelectorAll('input')){
+  checkbox.checked=selected.size<500;
+  if(!checkbox.checked)continue;
+  selected.add(checkbox.closest('.person').dataset.id);
+ }
+ selectCount();
+};
+$('visibility').onclick=async()=>{
+ if(busy||!selected.size)return;
+ const hidden=$('personFilter').value!=='hidden';
+ const verb=hidden?'隱藏':'還原';
+ const payload={hidden,person_ids:[...selected],revision:peopleRevision};
+ if(selected.size>500){status('每次最多選擇 500 位人物。',true);return;}
+ const notice=groupConfig?.can_restore?'這會使「還原上次分群」失效。':'';
+ if(!await confirmAction(`確定要${verb}這 ${selected.size} 位人物嗎？原始照片和自拍搜尋都會保留。${notice}`))return;
+ busy=true;
+ controls();
+ try{
+  const result=await api('people/visibility',payload);
+  selected.clear();
+  albumSequence++;
+  $('album').hidden=true;
+  await refresh();
+  status(`已${verb} ${result.changed} 位人物。`);
+ }catch(e){
+  status(e.message,true);
+  if(e.httpStatus===409){selected.clear();await refresh().catch(()=>{});}
+ }finally{busy=false;controls();}
+};
+async function refresh(){
+ const d=await api('people');
+ resetGroups(d.regroup);
+ people=d.people;
+ peopleRevision=d.revision??0;
+ renderPeople();
  $('history').replaceChildren();const operations=d.operations||d.history.map(h=>({...h,kind:'merge'}));
  if(!operations.length)$('history').textContent='尚未整理人物。';
  const labels={merge:'合併人物',reassign:'移轉人臉',approve:'確認歸屬',different:'確認不同人',skip:'略過建議',revoke:'撤銷排除',backfill_add:'加入漏臉'};
@@ -53,11 +112,12 @@ async function refreshDrive(){
 }
 $('syncDrive').onclick=async()=>{$('syncDrive').disabled=true;try{await api('drive/sync',{});status('已開始背景同步，照片會依序匯入。');await refreshDrive();}catch(e){status(e.message,true);$('syncDrive').disabled=false;}};
 setInterval(()=>{if(loggedIn&&!document.hidden)refreshDrive();},5000);
-$('loginForm').onsubmit=async event=>{event.preventDefault();$('loginBtn').disabled=true;try{await api('login',{password:$('password').value});$('password').value='';loggedIn=true;$('login').hidden=true;$('manager').hidden=false;$('logout').hidden=false;await refresh();await refreshDrive();status('登入成功，請選擇要合併的大頭貼。');}catch(e){status(e.message,true);}finally{$('loginBtn').disabled=false;}};
+$('loginForm').onsubmit=async event=>{event.preventDefault();$('loginBtn').disabled=true;try{await api('login',{password:$('password').value});$('password').value='';loggedIn=true;$('login').hidden=true;$('manager').hidden=false;$('logout').hidden=false;await refresh();await refreshDrive();status('登入成功，可篩選、隱藏或合併人物。');}catch(e){status(e.message,true);}finally{$('loginBtn').disabled=false;}};
 $('logout').onclick=async()=>{try{await api('logout',{});showLogin();status('已登出。');}catch(e){status(e.message,true);}};
 $('clear').onclick=()=>{selected.clear();document.querySelectorAll('.person input').forEach(c=>c.checked=false);selectCount();};
 $('refresh').onclick=async()=>{if(busy)return;busy=true;controls();try{await refresh();status('人物列表已更新。');}catch(e){status(e.message,true);}finally{busy=false;controls();}};
-function openMerge(ids,revision=peopleRevision){if(ids.some(id=>!people.some(p=>p.id===id))){status('人物已更新，請重新整理。',true);return;}selected=new Set(ids);mergeRevision=revision;const chosen=people.filter(p=>selected.has(p.id));$('choices').replaceChildren();$('mergeError').textContent='';for(const [i,p] of chosen.entries()){const label=document.createElement('label');label.className='choice';const radio=document.createElement('input');radio.type='radio';radio.name='target';radio.value=p.id;radio.checked=i===0;radio.setAttribute('aria-label','保留這張頭貼');const img=document.createElement('img');img.src=WeddingAPI.url(p.thumbnail);img.alt='待合併的大頭貼';const count=document.createElement('div');count.textContent=p.count+' 張';label.append(radio,img,count);$('choices').append(label);}$('confirm').showModal();}
+function openMerge(ids,revision=peopleRevision){if(ids.some(id=>!people.some(p=>p.id===id))){status('人物已更新，請重新整理。',true);return;}if(people.some(p=>ids.includes(p.id)&&p.hidden)){status('請先還原已隱藏的人物再合併。',true);return;}
+ $('personFilter').value='visible';selected=new Set(ids);renderPeople();mergeRevision=revision;const chosen=people.filter(p=>selected.has(p.id));$('choices').replaceChildren();$('mergeError').textContent='';for(const [i,p] of chosen.entries()){const label=document.createElement('label');label.className='choice';const radio=document.createElement('input');radio.type='radio';radio.name='target';radio.value=p.id;radio.checked=i===0;radio.setAttribute('aria-label','保留這張頭貼');const img=document.createElement('img');img.src=WeddingAPI.url(p.thumbnail);img.alt='待合併的大頭貼';const count=document.createElement('div');count.textContent=p.count+' 張';label.append(radio,img,count);$('choices').append(label);}$('confirm').showModal();}
 $('merge').onclick=()=>openMerge([...selected],peopleRevision);
 $('cancel').onclick=()=>{if(!busy)$('confirm').close();};$('confirm').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
 $('confirmMerge').onclick=async()=>{if(busy)return;const ids=[...selected],target=$('choices').querySelector('input:checked')?.value;if(!target)return;busy=true;controls();try{const d=await api('merge',{person_ids:ids,target_id:target,revision:mergeRevision});$('confirm').close();selected.clear();$('album').hidden=true;albumSequence++;await refresh();status(`已合併 ${d.merged_count} 個頭貼，相簿共有 ${d.count} 張照片。賓客頁面會自動更新。`);}catch(e){if($('confirm').open)$('mergeError').textContent=e.message;else status(e.message,true);if(e.httpStatus===409){$('confirm').close();await refresh().catch(()=>{});}}finally{busy=false;controls();}};
