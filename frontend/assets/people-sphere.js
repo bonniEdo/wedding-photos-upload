@@ -41,13 +41,14 @@ const fadeTime=450;
 function portraitSize(){
   return Math.min(52,Math.max(36,width*.04));
 }
-function rayScale(){
-  return width<700 ? 1.42 : 1.6;
+const rayScale=1.6;
+function portraitLimit(){
+  return width<700 ? 4 : 6;
 }
 function bounds(s){
   return {x:(s.px-width/2)*scale,y:(s.py-height/2)*scale,
     // Reserve the full tip-to-tip diameter, including during fade-out.
-    r:portraitSize()*(1+.28*s.depth)*rayScale()/2+2};
+    r:portraitSize()*(1+.28*s.depth)*rayScale/2+2};
 }
 function clearance({x,y,r},others){
   const center=width<700?54:80;
@@ -86,7 +87,7 @@ function previewGuest(now){
   const fresh=candidates.filter(s=>s.person.id!==previousGuest);
   const pool=fresh.length?fresh:candidates;
   if(!pool.length)return;
-  if(previews.size===6){
+  if(previews.size>=portraitLimit()){
     if([...previews.values()].every(t=>t===Infinity)){
       retire(previews.keys().next().value,now);
       nextPreview=now+fadeTime;
@@ -113,7 +114,7 @@ function previewGuest(now){
   previews.set(s,Infinity);
   button.style.setProperty('--preview-size',portraitSize()/scale+'px');
   button.classList.add('previewing');
-  nextPreview=now+(previews.size===6?1200:500)+Math.random()*350;
+  nextPreview=now+(previews.size>=portraitLimit()?1200:500)+Math.random()*350;
 }
 function idleTick(now){
   requestAnimationFrame(idleTick);
@@ -238,7 +239,7 @@ function drawStars(graph){
   orbit=graph;
   width=sky.clientWidth;
   height=sky.clientHeight;
-  map.style.setProperty('--ray-scale',rayScale());
+  map.style.setProperty('--ray-scale',rayScale);
   prepareDust(width,height);
   for(const [i,s] of graph.stars.entries()){
     const button=document.createElement('button');

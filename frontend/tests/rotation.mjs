@@ -71,3 +71,8 @@ const [first,second]=previews.keys();
 second.px=first.px+60;
 ctx.checkPreviews(8700);
 assert.equal(previews.has(second),false);
+
+vm.runInContext('width=390',ctx);
+assert.equal(ctx.portraitLimit(),4);
+vm.runInContext('width=1366',ctx);
+assert.equal(ctx.portraitLimit(),6);
