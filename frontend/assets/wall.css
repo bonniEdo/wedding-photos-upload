@@ -3,7 +3,6 @@
 .wall-title,.wall-info { padding:16px 0; }
 .wall-title small { font-size:10px; letter-spacing:.25em; color:var(--gold); }
 .wall h1 { margin:6px 0 0; font:normal clamp(24px,3vw,46px) var(--serif); letter-spacing:.18em; }
-.wall button { color:var(--gold); background:#102956; border:1px solid var(--line); padding:10px 16px; border-radius:40px; cursor:pointer; }
 #slides { display:flex; gap:1vw; height:clamp(260px,58svh,900px); align-items:center; justify-content:center; border:1px solid #ecc28355; border-radius:20px; background:radial-gradient(ellipse,#1c4787,#081a3c); }
 #slides img { min-width:0; flex:1; height:100%; object-fit:contain; }
 .wall-info { color:var(--muted); font-size:14px; }
