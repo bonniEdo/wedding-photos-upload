@@ -110,7 +110,16 @@ button:focus-visible, a:focus-visible, label:focus-within, [tabindex]:focus-visi
 .note { margin-bottom: 24px; color: var(--muted); font-size: 12px; line-height: 1.9; }
 #results { scroll-margin-top: 24px; }
 .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 20px; margin-top: 24px; }
-.photo img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: #102956; }
+.photo img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: #102956;
+  box-shadow: 0 0 0 1px #ffe0a365, 0 0 8px #ffce6880, 0 2px 20px -2px #ffae3362;
+}
+.photo a:focus-visible img,
+.photo a:hover img {
+  box-shadow: 0 0 0 1px #ffe6ac99, 0 0 11px #ffd875a0, 0 2px 24px -1px #ffb33d79;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .photo img { transition: box-shadow .3s ease; }
+}
 .photo a { display: block; margin: 10px 0; color: var(--blue); font-size: 11px; }
 .photos > p { color: var(--muted); font-size: 13px; line-height: 1.8; }
 
