@@ -233,6 +233,18 @@ class FaceEngine:
                 thumbnail = cv2.resize(old_crop, (160, 160)) if old_crop.size else cv2.resize(crop, (160, 160))
             else:
                 thumbnail = cv2.resize(crop, (160, 160), interpolation=cv2.INTER_AREA)
+            # Legacy detection runs on a 1600px preview. Keep its exact thumbnail
+            # and embeddings, but take the larger portrait from the oriented original.
+            if pipeline == 'legacy' and photo_id and crop.shape[0] < 512 and (sx > 1 or sy > 1):
+                x, y, fw, fh = original_bbox
+                side = math.ceil(max(fw, fh) * 1.5)
+                left = round(x + fw/2 - side/2)
+                top = round(y + fh/2 - side/2)
+                if left >= 0 and top >= 0 and left+side <= original_width and top+side <= original_height:
+                    size = min(side, 512)
+                    region = image.resize((size, size), Image.Resampling.LANCZOS,
+                                          box=(left, top, left+side, top+side))
+                    crop = cv2.cvtColor(np.asarray(region), cv2.COLOR_RGB2BGR)
             if crop.shape[0] > 512:
                 crop = cv2.resize(crop, (512, 512), interpolation=cv2.INTER_AREA)
             quality_metrics = {'version': 1, 'detector_score': float(row[-1]),

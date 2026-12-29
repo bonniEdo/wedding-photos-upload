@@ -202,6 +202,26 @@ def people():
         return {'ok': True, 'people': [{'id': pid, 'thumbnail': f'/api/face/thumbs/{p["thumbnail"]}',
                  'count': len(p['photo_ids'])} for pid,p in state['people'].items() if p['photo_ids']]}
 
+@app.get('/people/{person_id}/portrait')
+def portrait(person_id: str):
+    """Only expose the crop matching the current album cover."""
+    with state_lock:
+        person = state['people'].get(person_id)
+        if not person or not person['photo_ids'] or not person.get('thumbnail'):
+            raise HTTPException(404, '找不到人物')
+        cover = person['thumbnail']
+        crop = next((face.get('crop') for pid in person['photo_ids']
+                     for face in state['photos'].get(pid, {}).get('faces', [])
+                     if face.get('person_id') == person_id and face.get('thumbnail') == cover), None)
+
+    if isinstance(crop, str) and Path(crop).name == crop and crop.endswith('.jpg'):
+        root = DATA / 'face_crops'
+        path = root / crop
+        if not root.is_symlink() and not path.is_symlink() and path.is_file():
+            return FileResponse(path, media_type='image/jpeg', headers={'Cache-Control': 'private, no-store'})
+    return thumbnail(cover)
+
+
 @app.get('/people/{person_id}/photos')
 def album(person_id: str):
     with state_lock:

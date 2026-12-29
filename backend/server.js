@@ -325,6 +325,7 @@ async function proxy(req,res,route) {
 }
 app.get('/api/face/status',(req,res)=>proxy(req,res,'/health'));
 app.get('/api/face/people',(req,res)=>proxy(req,res,'/people'));
+app.get('/api/face/people/:id/portrait',(req,res)=>proxy(req,res,'/people/'+encodeURIComponent(req.params.id)+'/portrait'));
 app.get('/api/face/people/:id/photos',(req,res)=>proxy(req,res,'/people/'+encodeURIComponent(req.params.id)+'/photos'));
 app.get('/api/face/thumbs/:filename',(req,res)=>proxy(req,res,'/thumbs/'+encodeURIComponent(req.params.filename)));
 app.get('/api/photos/:id/image',(req,res)=>proxy(req,res,'/photo/'+encodeURIComponent(req.params.id)+'/image'));

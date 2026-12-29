@@ -37,6 +37,25 @@ class AdminAPITests(unittest.TestCase):
         self.ids=list(self.app.state['people']); self.fids=list(face_map(self.app.state))
         atomic_json(self.app.STATE_PATH,self.app.state)
 
+    def test_portrait_only_serves_representative_face_or_fallback(self):
+        face = self.app.state['photos'][self.photo_id]['faces'][0]
+        original = self.root / 'face_crops' / 'detail.jpg'
+        original.parent.mkdir(exist_ok=True)
+        Image.new('RGB', (512,512)).save(original)
+        thumb = self.root / 'thumbs' / 'a.jpg'
+        Image.new('RGB', (160,160)).save(thumb)
+        face['crop'] = original.name
+        self.assertEqual(self.app.portrait(self.ids[0]).path, original)
+        face['person_id'] = self.ids[1]
+        self.assertEqual(self.app.portrait(self.ids[0]).path, thumb)
+        face['person_id'] = self.ids[0]
+        face['crop'] = '../detail.jpg'
+        self.assertEqual(self.app.portrait(self.ids[0]).path, thumb)
+        face.pop('crop')
+        self.assertEqual(self.app.portrait(self.ids[0]).path, thumb)
+        with self.assertRaises(HTTPException):
+            self.app.portrait('unknown')
+
     def body(self,request_id='test-request-00001',**kwargs):
         return self.app.ReassignRequest(revision=revision(self.app.state),request_id=request_id,face_ids=[self.fids[0]],**kwargs)
 

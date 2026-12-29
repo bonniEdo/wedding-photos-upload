@@ -201,7 +201,8 @@
       // Use camera perspective for size, with stronger depth contrast in the full sphere.
       // Click focus already magnifies the portrait, so keep its framing more restrained.
       const depthScale = .85 * p.perspective ** (node.person.id === selected ? 1 : 2);
-      const scale = depthScale*zoom*(isActive ? Math.max(density, .9) : density)*node.scale;
+      const projectedScale = depthScale*zoom*(isActive ? Math.max(density, .9) : density)*node.scale;
+      const scale = node.person.id === selected ? Math.min(projectedScale, 204/48) : projectedScale;
       // Click focus intentionally occupies the center; other faces receive a soft offset.
       if (node.person.id !== selected) p = avoidCouple(node, p, scale, coreRadius);
       else node.avoidSide = 0;
@@ -213,15 +214,24 @@
     for (const node of nodes) {
       const p=node.screen;
       const {scale,active:isActive}=p;
-      // Top half of the button is the face; its lower half contains the count.
-      node.button.style.transform = `translate(${p.x-31}px,${p.y-24}px) scale(${scale})`;
-      node.button.style.transformOrigin = '31px 24px';
+      if (p.focused) {
+        // Rasterize the selected face, rings and text at their displayed size.
+        const diameter = 2*Math.round(24*scale);
+        node.button.style.setProperty('--portrait-size', diameter+'px');
+        node.button.style.transform = `translate(${Math.round(p.x)-diameter/2}px,${Math.round(p.y)-diameter/2}px)`;
+        node.count.style.removeProperty('font-size');
+        node.count.style.removeProperty('line-height');
+      } else {
+        node.button.style.transform = `translate(${p.x-31}px,${p.y-24}px) scale(${scale})`;
+        node.button.style.transformOrigin = '31px 24px';
+        node.count.style.fontSize = `${10/node.scale}px`;
+        node.count.style.lineHeight = `${14/node.scale}px`;
+      }
+      node.button.classList.toggle('portrait',p.focused);
       node.button.style.zIndex = isActive ? '1800' : String(1000+Math.round(p.z*400));
       node.button.style.opacity = isActive ? '1' : String((active ? .38 : .76)+clamp(p.z,-1,1)*.20);
       node.button.classList.toggle('active', isActive);
       node.button.classList.toggle('distant', p.z < -.12);
-      node.count.style.fontSize = `${10/node.scale}px`;
-      node.count.style.lineHeight = `${14/node.scale}px`;
       const onscreen = p.x > -p.r && p.x < width+p.r && p.y > -p.r && p.y < height+p.r;
       node.button.style.visibility = onscreen ? 'visible' : 'hidden';
       const alpha = active ? (isActive ? .88 : .06) : .18+p.z*.10;
@@ -236,7 +246,30 @@
   }
 
   function wake() { if (!frame && !document.hidden && visible && !listMode && !morphing) frame = requestAnimationFrame(draw); }
+  let portraitImage = null;
+  function clearPortrait() {
+    if (!portraitImage) return;
+    portraitImage.remove();
+    portraitImage.removeAttribute('src');
+    portraitImage = null;
+  }
+  async function loadPortrait(node) {
+    clearPortrait();
+    const image = new Image();
+    portraitImage = image;
+    image.alt = '';
+    image.className = 'portrait-detail';
+    image.src = WeddingAPI.url('/api/face/people/'+encodeURIComponent(node.person.id)+'/portrait');
+    try {
+      await image.decode();
+      if (portraitImage !== image || image.naturalWidth <= 160) return;
+      node.button.querySelector('.avatar-wrap').append(image);
+    } catch {
+      // A cancelled request or unavailable crop leaves the thumbnail in place.
+    }
+  }
   function reset() {
+    clearPortrait();
     stopMomentum();
     selected = null; hovered = null; targetZoom = 1;
     sphere.parentElement.classList.remove('is-focused');
@@ -250,6 +283,7 @@
     if (!node) return;
     stopMomentum();
     selected = id; hovered = null;
+    loadPortrait(node);
     sphere.parentElement.classList.add('is-focused');
     const p = node.point;
     targetYaw = shortestAngle(yaw, Math.atan2(-p.x, p.z));
@@ -310,7 +344,7 @@
   function applyNodeView(node) {
     node.button.classList.toggle('sphere-person', !listMode);
     node.button.classList.toggle('person', listMode);
-    node.button.classList.remove('active');
+    node.button.classList.remove('active','portrait');
     node.button.removeAttribute('style');
     node.button.setAttribute('aria-label', listMode ? `查看人物相簿，${node.person.count} 張照片` : `聚焦第 ${node.index+1} 個人物，${node.person.count} 張照片`);
     if (listMode) {

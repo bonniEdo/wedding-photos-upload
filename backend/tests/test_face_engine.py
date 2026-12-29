@@ -125,6 +125,13 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(result.crops[0][0].shape[:2], (160, 160))
         self.assertLess(result.crops[0][1].shape[0], 512)
 
+    def test_legacy_portrait_uses_original_while_thumbnail_stays_small(self):
+        engine = FaceEngine(Detector([[row(400, 200, 200, 200)]]), Recognizer())
+        result = engine.analyze(encoded(3200, 1600), 'p', 'legacy')
+        thumb, portrait = result.crops[0]
+        self.assertEqual(thumb.shape[:2], (160, 160))
+        self.assertEqual(portrait.shape[:2], (512, 512))
+
     def test_assets_have_stable_ids_and_query_creates_no_files(self):
         raw = encoded()
         engine = FaceEngine(Detector([[row()], [row()], [row()]]), Recognizer())

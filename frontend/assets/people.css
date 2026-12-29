@@ -29,3 +29,51 @@
 @media (prefers-reduced-motion: reduce) {
   .sphere-person .count { transition:none; }
 }
+
+/* Only the selected portrait changes layout. All orbiting faces stay on transforms. */
+.sphere-person.portrait {
+  width:var(--portrait-size);
+  will-change:auto;
+  gap:14px;
+}
+.sphere-person.portrait .avatar-wrap {
+  width:var(--portrait-size);
+  height:var(--portrait-size);
+  padding:5px;
+  border:1px solid #efd69e;
+  background:#101a2c;
+  box-shadow:0 0 0 5px #0f1b2ccc, 0 0 0 6px #e3c78c66, 0 0 36px #f1ce8138;
+}
+.sphere-person.portrait .portrait-detail {
+  position:absolute;
+  inset:5px;
+  width:calc(100% - 10px);
+  height:calc(100% - 10px);
+}
+.sphere-person.portrait:focus-visible .avatar-wrap {
+  outline:2px solid #bee4fc;
+  outline-offset:8px;
+}
+.sphere-person.portrait .count {
+  font:500 14px/20px system-ui,sans-serif;
+  letter-spacing:.08em;
+  color:#ffe6b6;
+  text-shadow:0 1px 3px #080d19;
+}
+
+/* Dock below the focused face and count on smaller screens. */
+@media (max-width: 960px) {
+  .universe .focus-card {
+    top:calc(47% + 156px);
+    right:50%;
+    bottom:auto;
+    transform:translateX(50%);
+    width:min(100%,360px);
+    padding:12px 44px 10px 16px;
+    border-radius:16px;
+  }
+  .focus-card .eyebrow, .focus-card #focusCount { display:none; }
+  .focus-card h2 { margin:0 0 6px; font-size:16px; }
+  .focus-card .album-button { padding-top:7px; font-size:13px; }
+  .focus-card .focus-close { width:44px; height:44px; }
+}

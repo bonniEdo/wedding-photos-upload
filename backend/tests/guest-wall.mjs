@@ -16,7 +16,7 @@ const call=(route,headers={},body)=>fetch(base+'/api/'+route,body===undefined?{h
   method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)
 });
 try {
-  for(const route of ['wall','config','photos/x/original','photos/x/image','face/people','face/thumbs/x.jpg'])
+  for(const route of ['wall','config','photos/x/original','photos/x/image','face/people','face/people/x/portrait','face/thumbs/x.jpg'])
     assert.equal((await call(route)).status,401);
   for(const route of ['photos/upload','face/find'])assert.equal((await call(route,{},{})).status,401);
   assert.equal((await call('guest/login',{},{code:'no'})).status,401);
