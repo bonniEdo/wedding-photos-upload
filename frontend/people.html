@@ -19,6 +19,7 @@
   <script defer src="assets/gallery-results.js"></script>
   <script defer src="assets/vendor/fflate-0.8.2.js"></script>
   <script defer src="assets/galaxy-layout.js"></script>
+  <script defer src="assets/galaxy-dust.js"></script>
   <script defer src="assets/people-sphere.js"></script>
   <script defer src="assets/people.js"></script>
   <script defer src="assets/selfie.js"></script>
@@ -32,7 +33,7 @@
   </header>
   <section id="stage" aria-label="賓客銀河">
     <div id="sky" tabindex="0" aria-label="上下左右拖曳旋轉星空，雙指或加減鍵縮放，方向鍵移動">
-      <div id="map"><div id="stars"></div></div>
+      <div id="map"><canvas id="dust" aria-hidden="true"></canvas><div id="stars"></div></div>
     </div>
     <button id="twins" aria-label="查看或更換新人合照"><i></i><i></i><img id="coupleImage" draggable="false" hidden alt="新人合照"></button>
     <input hidden type="file" id="coupleFile" accept="image/*">

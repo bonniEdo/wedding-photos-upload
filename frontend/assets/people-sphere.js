@@ -12,8 +12,7 @@ function positionLine(line,x,y,u,v){
   line.setAttribute('d','M'+x+' '+y+' Q'+((x+u)/2+bend)+' '+((y+v)/2-bend)+' '+u+' '+v);
 }
 
-// Rotate around the vertical axis. Cache each guest's initial coordinates
-// and update the same buttons and SVG edges throughout the gesture.
+// Guests and dust share a tilted disk, with portraits kept upright.
 const sky=$('sky'), map=$('map'), pointers=new Map();
 let scale=1,vx=0,vy=0,frame=0,last=0,moved=false;
 let orbit, width=1, height=1, pending=0;
@@ -124,13 +123,13 @@ function idleTick(now){
 function paint(){
   if(!orbit)return;
   map.style.transform='scale('+scale+')';
+  const horizontal=axes[0].map((x,i)=>disk.x*x+disk.side*axes[2][i]);
+  const vertical=axes[0].map((x,i)=>disk.y*x+disk.rise*axes[2][i]+.25*axes[1][i]);
+  drawDust(horizontal,vertical);
   for(const s of orbit.stars){
     const depth=s.depth=project(axes[2],s);
-    // Align the rotating guests with the diagonal band of stardust.
-    const horizontal=project(axes[0],s);
-    const slope=width<700 ? .14 : .24;
-    s.px=width*(.5+.46*horizontal);
-    s.py=height*(.5+.32*project(axes[1],s)+slope*horizontal+.065*depth);
+    s.px=width*(.5+project(horizontal,s));
+    s.py=height*(.5+project(vertical,s));
     s.button.style.transform='translate3d('+s.px+'px,'+s.py+'px,0) translate(-50%,-50%) scale('+(1+.28*depth)+')';
     s.button.style.opacity=.76+.24*depth;
     s.button.style.zIndex=Math.round(100+depth*100);
@@ -232,15 +231,17 @@ function drawStars(graph){
   orbit=graph;
   width=sky.clientWidth;
   height=sky.clientHeight;
+  prepareDust(width,height);
   for(const [i,s] of graph.stars.entries()){
     const button=document.createElement('button');
     button.className='star';
     button.style.left=button.style.top='0';
     s.button=button;
-    s.v=s.y/height*2-1;
-    const radius=Math.sqrt(Math.max(0,1-s.v*s.v));
-    s.u=radius*Math.sin((s.x/width-.5)*Math.PI);
-    s.z=(i%2?-1:1)*Math.sqrt(Math.max(0,radius*radius-s.u*s.u));
+    const phase=i*Math.PI*(3-Math.sqrt(5));
+    const radius=.48+.5*((i*.41421356+.3)%1);
+    s.v=.16*Math.sin(i*4.1);
+    s.u=radius*Math.cos(phase);
+    s.z=radius*Math.sin(phase);
     button.style.setProperty('--size',Math.min(width<600?7:11,2+Math.log2(s.person.count+1)*1.15)+'px');
     button.style.animationDelay=-(i%13)*.37+'s';
     button.setAttribute('aria-label','第 '+(i+1)+' 位賓客，'+s.person.count+' 張照片');

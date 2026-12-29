@@ -4,6 +4,7 @@ import vm from 'node:vm';
 
 const element={addEventListener(){},style:{},clientWidth:900,clientHeight:450};
 const ctx=vm.createContext({
+  disk:{x:.44,y:.35,side:-.11,rise:.19},drawDust(){},
   document:{getElementById:()=>element},window:element,matchMedia:()=>({matches:false})
 });
 vm.runInContext(readFileSync(new URL('../assets/people-sphere.js',import.meta.url),'utf8'),ctx);
@@ -13,7 +14,7 @@ vm.runInContext('width=900;height=450;orbit={stars:[star],edges:[]};paint()',ctx
 const initial=star.button.style.opacity;
 for(const direction of [1,-1]){
   for(let i=0;i<5;i++){
-    for(const position of [450+414*direction,450,450-414*direction,450]){
+    for(const position of [450+396*direction,549,450-396*direction,351]){
       ctx.rotate(direction*Math.PI/2*900/2.8);
       ctx.paint();
       assert.ok(Math.abs(star.px-position)<1e-6);
@@ -26,10 +27,10 @@ for(const direction of [1,-1]){
 // A sideways drag should still turn the globe around the screen's Y axis.
 ctx.rotate(0,Math.PI/2*450/2.8);
 ctx.paint();
-assert.ok(Math.abs(star.py-450*.82)<1e-6);
+assert.ok(Math.abs(star.py-450*.75)<1e-6);
 ctx.rotate(Math.PI/2*900/2.8);
 ctx.paint();
-assert.ok(Math.abs(star.py-450*.82)<1e-6);
+assert.ok(Math.abs(star.py-450*.75)<1e-6);
 ctx.rotate(-Math.PI/2*900/2.8,-Math.PI/2*450/2.8);
 ctx.paint();
 assert.ok(Math.abs(star.depth-1)<1e-6);
@@ -39,9 +40,9 @@ ctx.cancelAnimationFrame=ctx.requestAnimationFrame=()=>{};
 ctx.document.querySelector=()=>null;
 vm.runInContext('nextPreview=10000;stop()',ctx);
 ctx.idleTick(4099);
-assert.ok(Math.abs(star.px-450)<1e-6);
+assert.ok(Math.abs(star.px-351)<1e-6);
 ctx.idleTick(4132);
-assert.ok(star.px>450);
+assert.ok(star.px>351);
 const afterResume=star.px;
 element.inert=true;
 ctx.idleTick(4170);

@@ -12,9 +12,7 @@ h1,h2,p {margin:0;font-weight:500}
 .guests {font-size:18px;letter-spacing:.12em}
 .guests span:first-child {font:42px Georgia;transform:rotate(-45deg)}
 #stage {position:relative;height:61svh;min-height:345px}
-/* Anchor each background’s luminous core to
-   the stage, even when the header wraps or the viewport changes. */
-.people-page:has(#stage:not([hidden]))::before {background:none}
+/* Only the horizon strip stays fixed. The canvas renders the galaxy. */
 main {overflow:clip}
 #stage::before {
   content:"";position:absolute;pointer-events:none;z-index:-1;
@@ -23,7 +21,7 @@ main {overflow:clip}
   background:url(galaxy.png) center/100% 100% no-repeat;
   filter:saturate(.86);
   opacity:.93;
-  mask-image:linear-gradient(transparent,#000 6%,#000 96%,transparent);
+  mask-image:linear-gradient(transparent 84%,#000 88%,#000 96%,transparent);
   transition:opacity .35s;
 }
 #stage.focused::before,#stage.listing::before {opacity:.24}
@@ -34,7 +32,7 @@ main {overflow:clip}
   #stage:not([hidden]) ~ .vow {padding-top:10svh}
 }
 @media(max-width:900px){
-  #stage::before {height:148%;background-size:132% 100%;mask-image:linear-gradient(transparent,#000 20%,#000 92%,transparent)}
+  #stage::before {height:148%;background-size:132% 100%;mask-image:linear-gradient(transparent 84%,#000 88%,#000 96%,transparent)}
   .mast {min-height:0}
 }
 #sky,#map,#detail,#rays,#listPanel {position:absolute;inset:0;width:100%;height:100%}
@@ -123,7 +121,7 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
     transform:translate(-48.1%,-46.3%);
     background-image:url(galaxy-mobile.png);
     background-size:100% 100%;
-    mask-image:linear-gradient(transparent,#000 18% 96%,transparent);
+    mask-image:linear-gradient(transparent 86%,#000 91% 96%,transparent);
     filter:saturate(.9);
   }
   .tools {margin-right:2vw}
@@ -152,3 +150,5 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
   .mast {gap:0}
   .tools {margin-top:0}
 }
+#dust {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.people-page:has(#stage:not([hidden]))::before {background:#02060e url(gallery-stars.svg) center/420px repeat}
