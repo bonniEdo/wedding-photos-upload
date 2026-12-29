@@ -40,19 +40,23 @@ function zoomBy(factor){
   scale=Math.min(4,Math.max(1,scale*factor));
   paint();
 }
-sky.onpointerdown=e=>{
+// The couple button sits above the sky. Handle both at their common parent.
+const surface=$('stage');
+surface.onpointerdown=e=>{
+  if(sky.inert)return;
   if(e.button!==0)return;
   if(!pointers.size){stop(); moved=false;}
+  e.target.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId,e);
   last=e.timeStamp;
 };
-sky.onpointermove=e=>{
+surface.onpointermove=e=>{
   const prev=pointers.get(e.pointerId);
   if(!prev)return;
   const dx=e.clientX-prev.clientX,dy=e.clientY-prev.clientY;
   if(!moved && Math.hypot(dx,dy)<4)return;
   moved=true;
-  sky.setPointerCapture(e.pointerId);
+  surface.setPointerCapture(e.pointerId);
   const other=[...pointers.values()].find(p=>p.pointerId!==e.pointerId);
   if(other){
     const dist=p=>Math.hypot(p.clientX-other.clientX,p.clientY-other.clientY);
@@ -74,15 +78,27 @@ window.addEventListener('pointerup',e=>{
   }
 });
 window.addEventListener('pointercancel',stop);
-sky.addEventListener('click',e=>{
-  if(moved && e.detail) e.stopPropagation();
+surface.addEventListener('click',e=>{
+  if(!sky.inert && moved && e.detail) e.stopPropagation();
 },true);
-sky.addEventListener('wheel',e=>{
-  if(!e.ctrlKey && !e.metaKey)return;
-  e.preventDefault();
-  zoomBy(Math.exp(-e.deltaY*.005));
+surface.addEventListener('wheel',e=>{
+  if(sky.inert || pointers.size)return;
+  stop();
+  if(e.ctrlKey || e.metaKey){
+    e.preventDefault();
+    zoomBy(Math.exp(-e.deltaY*.005));
+    return;
+  }
+  const unit=e.deltaMode===1?16:e.deltaMode===2?sky.clientHeight:1;
+  const prevX=x,prevY=y;
+  x-=e.deltaX*unit;
+  y-=e.deltaY*unit;
+  paint();
+  // Let the page scroll once the map reaches its vertical limit.
+  if(x!==prevX || y!==prevY)e.preventDefault();
 },{passive:false});
-sky.onkeydown=e=>{
+surface.onkeydown=e=>{
+  if(sky.inert)return;
   const keys={ArrowRight:[-36,0],ArrowLeft:[36,0],ArrowUp:[0,36],ArrowDown:[0,-36]};
   if(keys[e.key]){
     e.preventDefault();

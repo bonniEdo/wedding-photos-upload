@@ -26,7 +26,7 @@ h1,h2,p {margin:0;font-weight:500}
 .star:before,#twins i {content:'';position:absolute;left:50%;top:50%;width:var(--size);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:#ffffed;box-shadow:0 0 4px #fff,0 0 9px 2px #ffb02a,0 0 22px #ffbb4a}
 .star:after,#twins i:after {content:'';position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:calc(var(--size)*4);aspect-ratio:1;background:#fff2c6;clip-path:polygon(50% 0,54% 45%,100% 50%,54% 55%,50% 100%,46% 55%,0 50%,46% 45%)}
 .star:hover,.star:focus-visible {outline:1px solid #ffdc98}
-#twins {left:50%;top:50%;height:100px;width:110px;--size:20px;background:radial-gradient(ellipse,#ffbd5636,transparent 69%);transition:opacity .35s}
+#twins {touch-action:none;user-select:none;cursor:grab;left:50%;top:50%;height:100px;width:110px;--size:20px;background:radial-gradient(ellipse,#ffbd5636,transparent 69%);transition:opacity .35s}
 #twins i {left:28%;top:42%;box-shadow:0 0 10px 6px #fff3ba,0 0 36px 15px #ffb53f,0 0 75px 24px #ffa33166}
 #twins i+i {left:72%;top:58%}
 #twins i:before {content:'';position:absolute;inset:-38px -70px;transform:rotate(-38deg);border:1px dotted #fcd48699;border-radius:50%;box-shadow:inset 0 0 15px #ffda9133}
