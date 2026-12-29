@@ -8,11 +8,9 @@
   }
   const links = [
     ['photos.html','上傳照片'],['people.html','相遇星球'],
-    ['selfie.html','自拍找我'],['wall.html','照片牆'],
+    ['selfie.html','找自己'],['wall.html','照片牆'],
     ['https://bonniedo.github.io/yo-bo-invitation/','喜帖 ↗']
   ];
-  const list = document.getElementById('listView');
-  if (list) document.querySelector('.topbar-end').prepend(list);
   nav.replaceChildren(...links.map(([href,title])=>{
     const link=document.createElement('a');
     link.href=href;
