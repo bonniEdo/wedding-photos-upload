@@ -126,14 +126,16 @@ function paint(){
   map.style.transform='scale('+scale+')';
   for(const s of orbit.stars){
     const depth=s.depth=project(axes[2],s);
-    s.px=width*(.5+.46*project(axes[0],s));
-    s.py=height*(.5+.39*project(axes[1],s)+.065*depth);
+    // Align the rotating guests with the diagonal band of stardust.
+    const horizontal=project(axes[0],s);
+    const slope=width<700 ? .14 : .24;
+    s.px=width*(.5+.46*horizontal);
+    s.py=height*(.5+.32*project(axes[1],s)-slope*horizontal+.065*depth);
     s.button.style.transform='translate3d('+s.px+'px,'+s.py+'px,0) translate(-50%,-50%) scale('+(1+.28*depth)+')';
     s.button.style.opacity=.76+.24*depth;
     s.button.style.zIndex=Math.round(100+depth*100);
   }
   if(previews.size)checkPreviews(performance.now());
-  for(const {a,b,line} of orbit.edges)positionLine(line,a.px,a.py,b.px,b.py);
 }
 function schedulePaint(){
   if(!pending)pending=requestAnimationFrame(()=>{pending=0;paint();});
@@ -226,12 +228,10 @@ function drawStars(graph){
   previews.clear();
   loadingGuest=null;
   nextPreview=0;
-  $('lines').replaceChildren();
   $('stars').replaceChildren();
   orbit=graph;
   width=sky.clientWidth;
   height=sky.clientHeight;
-  for(const edge of graph.edges)edge.line=path($('lines'),0,0,0,0,edge.count);
   for(const [i,s] of graph.stars.entries()){
     const button=document.createElement('button');
     button.className='star';

@@ -26,10 +26,10 @@ for(const direction of [1,-1]){
 // A sideways drag should still turn the globe around the screen's Y axis.
 ctx.rotate(0,Math.PI/2*450/2.8);
 ctx.paint();
-assert.ok(Math.abs(star.py-450*.89)<1e-6);
+assert.ok(Math.abs(star.py-450*.82)<1e-6);
 ctx.rotate(Math.PI/2*900/2.8);
 ctx.paint();
-assert.ok(Math.abs(star.py-450*.89)<1e-6);
+assert.ok(Math.abs(star.py-450*.82)<1e-6);
 ctx.rotate(-Math.PI/2*900/2.8,-Math.PI/2*450/2.8);
 ctx.paint();
 assert.ok(Math.abs(star.depth-1)<1e-6);

@@ -14,12 +14,34 @@ h1,h2,p {margin:0;font-weight:500}
 .actions {justify-content:flex-end;font-size:15px}
 .actions>* {display:flex;align-items:center;gap:9px}
 .actions svg {width:20px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linejoin:round}
-#stage {position:relative;height:52svh;min-height:345px}
-#sky,#map,#detail,#lines,#rays,#listPanel {position:absolute;inset:0;width:100%;height:100%}
+#stage {position:relative;height:61svh;min-height:345px}
+/* The luminous core sits at 52.6% of the artwork height. Anchor it to
+   the stage, even when the header wraps or the viewport changes. */
+.people-page:has(#stage:not([hidden]))::before {background:none}
+main {overflow:clip}
+#stage::before {
+  content:"";position:absolute;pointer-events:none;z-index:-1;
+  left:50%;top:50%;transform:translate(-50%,-52.6%);
+  width:108%;height:166%;
+  background:url(galaxy.png) center/100% 100% no-repeat;
+  mask-image:linear-gradient(transparent,#000 6%,#000 96%,transparent);
+  transition:opacity .35s;
+}
+#stage.focused::before,#stage.listing::before {opacity:.24}
+.mast {min-height:calc(22svh - 18px)}
+@media(min-width:901px){
+  #stage:not([hidden]) ~ .vow {padding-top:10svh}
+}
+@media(max-width:900px){
+  #stage::before {height:148%;background-size:132% 100%;mask-image:linear-gradient(transparent,#000 20%,#000 92%,transparent)}
+  .mast {min-height:0}
+  .actions>* {background:#04132bd9}
+}
+#sky,#map,#detail,#rays,#listPanel {position:absolute;inset:0;width:100%;height:100%}
 #sky {overflow:hidden;touch-action:none;cursor:grab;transition:opacity .4s}
 #sky:active {cursor:grabbing}
 #map {will-change:transform}
-#lines,#rays {pointer-events:none;fill:none;stroke:#ffce7a94}
+#rays {pointer-events:none;fill:none}
 #rays {stroke:#ffdc98;filter:drop-shadow(0 0 4px #ffb83b)}
 .star,#twins,#friends button,#primary {position:absolute;transform:translate(-50%,-50%);padding:0;border:0}
 .star {width:clamp(22px,3vw,42px);aspect-ratio:1;min-height:0;border-radius:50%;touch-action:none}
@@ -35,7 +57,7 @@ h1,h2,p {margin:0;font-weight:500}
 #twins:has(#coupleImage:not([hidden])) i {display:none}
 #twins:focus:not(:focus-visible) {outline:none}
 #twins:focus-visible {outline:2px solid #ffe4b3;outline-offset:4px}
-#coupleImage {display:block;width:100%;height:100%;object-fit:cover;border:1px solid #ffe4b3;border-radius:50%;box-shadow:0 0 14px #ffc16340}
+#coupleImage {display:block;width:100%;height:100%;object-fit:cover;border:1px solid #ffe4b3;border-radius:50%;box-shadow:0 0 0 2px #312235,0 0 0 3px #ffe4b3,0 0 14px #ffc16340}
 #coupleImage[hidden] {display:none}
 .focused #sky,.listing #sky {opacity:.16}
 .focused #twins {left:31%;pointer-events:none}
@@ -116,7 +138,7 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
   #photos {gap:10px}
   .vow {padding-top:20px}
 }
-.star img {position:absolute;left:50%;top:50%;width:var(--preview-size);aspect-ratio:1;object-fit:cover;border-radius:50%;border:1px solid #ffe4b3;box-shadow:0 0 14px #ffc16399;opacity:0;transform:translate(-50%,-50%) scale(.3);transition:opacity .45s,transform .45s;pointer-events:none}
+.star img {position:absolute;left:50%;top:50%;width:var(--preview-size);aspect-ratio:1;object-fit:cover;border-radius:50%;border:1px solid #ffe4b3;box-shadow:0 0 5px #04132b,0 0 14px #ffc16399;opacity:0;transform:translate(-50%,-50%) scale(.3);transition:opacity .45s,transform .45s;pointer-events:none}
 .star.previewing {z-index:220!important}
 .star.previewing img {opacity:1;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;touch-action:none}
 .star.previewing:after {display:none}
