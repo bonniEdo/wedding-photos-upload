@@ -130,7 +130,7 @@ function paint(){
     const horizontal=project(axes[0],s);
     const slope=width<700 ? .14 : .24;
     s.px=width*(.5+.46*horizontal);
-    s.py=height*(.5+.32*project(axes[1],s)-slope*horizontal+.065*depth);
+    s.py=height*(.5+.32*project(axes[1],s)+slope*horizontal+.065*depth);
     s.button.style.transform='translate3d('+s.px+'px,'+s.py+'px,0) translate(-50%,-50%) scale('+(1+.28*depth)+')';
     s.button.style.opacity=.76+.24*depth;
     s.button.style.zIndex=Math.round(100+depth*100);

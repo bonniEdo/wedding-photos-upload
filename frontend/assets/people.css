@@ -12,18 +12,17 @@ h1,h2,p {margin:0;font-weight:500}
 .guests {font-size:18px;letter-spacing:.12em}
 .guests span:first-child {font:42px Georgia;transform:rotate(-45deg)}
 #stage {position:relative;height:61svh;min-height:345px}
-/* The luminous core sits at 52.6% of the artwork height. Anchor it to
+/* Anchor each background’s luminous core to
    the stage, even when the header wraps or the viewport changes. */
 .people-page:has(#stage:not([hidden]))::before {background:none}
 main {overflow:clip}
 #stage::before {
   content:"";position:absolute;pointer-events:none;z-index:-1;
-  left:50%;top:50%;transform:translate(-50%,-52.6%);
-  width:108%;height:166%;
-  background:#39578c url(galaxy.png) center/100% 100% no-repeat;
-  background-blend-mode:luminosity;
-  filter:contrast(.91) saturate(.82);
-  opacity:.82;
+  left:50%;top:50%;transform:translate(-49.4%,-47%);
+  width:108%;height:157%;
+  background:url(galaxy.png) center/100% 100% no-repeat;
+  filter:saturate(.86);
+  opacity:.93;
   mask-image:linear-gradient(transparent,#000 6%,#000 96%,transparent);
   transition:opacity .35s;
 }
@@ -120,11 +119,11 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
   #stage {min-height:300px;height:clamp(300px,calc(100svh - 365px),135vw)}
   #stage.focused,#stage.listing {min-height:380px}
   #stage::before {
-    width:116vw;height:auto;aspect-ratio:4/5;
-    transform:translate(-50%,-49.5%);
+    width:111%;height:136%;
+    transform:translate(-48.1%,-46.3%);
     background-image:url(galaxy-mobile.png);
-    background-size:contain;
-    mask-image:linear-gradient(transparent,#000 18% 82%,transparent);
+    background-size:100% 100%;
+    mask-image:linear-gradient(transparent,#000 18% 96%,transparent);
     filter:saturate(.9);
   }
   .tools {margin-right:2vw}
