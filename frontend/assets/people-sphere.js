@@ -1,4 +1,4 @@
-/* Satellite gallery with a three-track layout. */
+/* Interactive wedding galaxy. */
 (function () {
   const el = id => document.getElementById(id);
   const sphere = el('sphere');
@@ -19,51 +19,44 @@
   const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
   const compact = matchMedia('(max-width: 800px), (pointer: coarse)');
   let scene, focusProgress = 0;
-  const sparks = Array.from({length: 5}, () => {
-    const dot = document.createElement('i');
-    dot.className = 'orbit-spark';
-    sphere.prepend(dot);
-    return dot;
-  });
-
-  function paintSky() {
-    if (!ctx) return;
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.round(width*dpr);
-    canvas.height = Math.round(height*dpr);
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    const light = ctx.createLinearGradient(0,0,width,height);
-    ['#ffc87333','#ffdb94cc','#d3b07044','#ffda9188','#ffd39544']
-      .forEach((color,i)=>light.addColorStop(i/4,color));
-    ctx.strokeStyle = light;
-    for (const track of scene.tracks) {
-      ctx.globalAlpha = .85;
-      ctx.beginPath();
-      for(let i=0;i<=360;i++) {
-        const p=scene.point(track,TAU*i/360);
-        ctx.lineTo(p.x,p.y);
-      }
-      ctx.closePath();
-      ctx.stroke();
-    }
-    ctx.fillStyle='#ffdfa1';
-    for(let i=0;i<110;i++) {
-      const p=scene.point(scene.tracks[i%3],i*2.4);
-      ctx.globalAlpha=.25+.55*Math.cos(i)**2;
-      ctx.beginPath();
-      ctx.arc(p.x+6*Math.sin(i*43),p.y+6*Math.cos(i*11),.4+.65*Math.sin(i)**4,0,TAU);
-      ctx.fill();
-    }
+  let connected=false;
+  function drawConnection(focus) {
+    if (!ctx || (!focus && !connected)) return;
+    ctx.clearRect(0,0,width,height);
+    connected=!!focus;
+    if (!focus) return;
+    const cx=width/2, cy=height*.47;
+    const dx=focus.x-cx, dy=focus.y-cy;
+    const length=Math.hypot(dx,dy), ux=dx/length, uy=dy/length;
+    const start=scene.core/2+4;
+    const end=length-focus.r*(.65+.35*focusProgress);
+    const mid=(start+end)/2;
+    ctx.strokeStyle='#ffdc98';
+    ctx.lineWidth=1.35;
+    ctx.shadowColor='#ffc961';
+    ctx.shadowBlur=7;
+    ctx.beginPath();
+    ctx.moveTo(cx+ux*start,cy+uy*start);
+    ctx.bezierCurveTo(cx+ux*mid-uy*12,cy+uy*mid+ux*12,
+      cx+ux*mid+uy*12,cy+uy*mid-ux*12,cx+ux*end,cy+uy*end);
+    ctx.stroke();
+    ctx.fillStyle='#fff2cf';
+    ctx.beginPath();
+    ctx.arc(cx+ux*start,cy+uy*start,2.6,0,TAU);
+    ctx.fill();
   }
   function sizeScene() {
     if (sphere.hidden) return;
     width=sphere.clientWidth; height=sphere.clientHeight;
     if (!width || !height) return;
-    scene=satelliteLayout(width,height,nodes.length);
+    scene=galaxyLayout(width,height,nodes.length);
     for(const node of nodes) node.dx=node.dy=0;
     sphere.style.setProperty('--core',scene.core+'px');
     sphere.style.setProperty('--globe',Math.min(width*.97,height*.89)+'px');
-    paintSky();
+    const dpr=Math.min(devicePixelRatio||1,2);
+    canvas.width=Math.round(width*dpr);
+    canvas.height=Math.round(height*dpr);
+    ctx?.setTransform(dpr,0,0,dpr,0,0);
     wake();
   }
 
@@ -76,14 +69,14 @@
     button.classList.toggle('active',active);
     button.classList.toggle('distant',depth<.58);
     if(focused) {
-      const d=Math.round(Math.min(width*.38,176)*(.65+.35*focusProgress));
+      const d=Math.round(node.r*2*(.65+.35*focusProgress));
       button.style.setProperty('--portrait-size',d+'px');
-      button.style.transform='translate3d('+Math.round((width-d)/2)+'px,'+Math.round(height*.47-d/2)+'px,0)';
+      button.style.transform='translate3d('+Math.round(node.x-d/2)+'px,'+Math.round(node.y-d/2)+'px,0)';
     } else {
       button.style.transform='translate3d('+(node.x-72)+'px,'+(node.y-72)+'px,0) scale('+node.r/72+')';
     }
     button.style.zIndex=active?'1800':String(1000+Math.round(depth*20));
-    node.image.style.opacity=active?'1':((.5+.5*depth)*(selected ? .45 : 1)).toFixed(2);
+    node.image.style.opacity=active?'1':((.42+.58*depth)*(selected ? .83 : 1)).toFixed(2);
   }
 
   function draw(time) {
@@ -112,15 +105,9 @@
     const n=nodes.length;
     if (!scene) return;
     const focus=selected ? nodes.find(node=>node.person.id===selected) : null;
-    scene.layout(nodes,yaw+pitch,zoom,focus,dt);
+    scene.layout(nodes,yaw,pitch,zoom,focus,dt);
     for(const node of nodes) place(node,focus);
-    sparks.forEach((spark,i)=>{
-      const track=scene.tracks[i%3];
-      const p=scene.point(track,i*TAU/5+(yaw+pitch)*track.speed);
-      spark.style.transform='translate3d('+p.x+'px,'+p.y+'px,0)';
-    });
-    el('couple').style.opacity=selected?'0':'1';
-    el('couple').inert=!!selected;
+    drawConnection(focus);
     const settling=Math.abs(targetYaw-yaw)+Math.abs(targetPitch-pitch)+Math.abs(targetZoom-zoom)>.0001;
     if ((autoRotate && n && !selected && !hovered) || settling || dragging || coasting() || (selected && focusProgress<1)) wake();
   }
@@ -168,7 +155,7 @@
     focusProgress=reducedMotion.matches?1:0;
     targetYaw=yaw; targetPitch=pitch;
     el('focusCard').hidden = false;
-    el('focusCount').textContent = `在 ${node.person.count} 張婚禮照片裡，找到你的身影。`;
+    el('focusCount').textContent = `${node.person.count} 張照片`;
     for (const n of nodes) n.button.setAttribute('aria-pressed', String(n === node));
     wake();
   }
@@ -200,7 +187,7 @@
     el('spherePeople').replaceChildren(); el('people').replaceChildren();
     (listMode ? el('people') : el('spherePeople')).append(fragment);
     nodes.forEach(applyNodeView);
-    sphere.classList.toggle('crowded',people.length>12);
+
     el('personTotal').textContent = people.length ? `${people.length} 位相遇的人` : '';
     sphere.classList.toggle('has-empty', !people.length);
     hovered = null;
