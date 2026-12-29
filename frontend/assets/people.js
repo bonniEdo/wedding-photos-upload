@@ -1,4 +1,4 @@
-let data={people:[],connections:[]}, graph, signature='', selected=null, page=0;
+let data={people:[],connections:[]}, graph, signature='', selected=null;
 let busy=false, request, download, selfieURL, coupleURL;
 const stage=$('stage'), detail=$('detail'), album=$('results'), list=$('listPanel');
 function reveal(element){
@@ -27,45 +27,37 @@ function tile(person,label){
   button.onclick=()=>selectStar(person.id);
   return button;
 }
-function drawFriends(){
-  const star=graph.byId.get(selected);
-  if(!star)return;
-  const w=detail.clientWidth,h=detail.clientHeight;
-  const mobile=w<660;
-  const x=w*(mobile?.5:.59),y=h*(mobile?.25:.38);
-  const primary=$('primary');
-  primary.style.left=x+'px'; primary.style.top=y+'px';
-  $('rays').replaceChildren();$('friends').replaceChildren();
-  const group=star.neighbors.slice(page*3,page*3+3);
-  group.forEach(({star:other,count},i)=>{
-    const spread=i-(group.length-1)/2;
-    const u=mobile?w*(.5+.31*spread):w*.83;
-    const v=mobile?h*.76:h*(.43+.29*spread);
-    path($('rays'),x,y,u,v,count);
-    const button=tile(other.person,'同框 '+count+' 張');
-    button.style.left=u+'px'; button.style.top=v+'px';
-    $('friends').append(button);
-  });
-  $('more').hidden=star.neighbors.length<=3;
-  $('more').textContent='更多合照夥伴 '+(page+1)+' / '+Math.ceil(star.neighbors.length/3)+' →';
-}
-$('more').onclick=()=>{
-  page=(page+1)%Math.ceil(graph.byId.get(selected).neighbors.length/3);
-  drawFriends();
+const relay=createRelay(detail);
+const visits=[];
+$('previousGuest').onclick=()=>{
+  const previous=visits.pop();
+  if(previous)selectStar(previous.id,null,previous.offset);
 };
-function selectStar(id){
+function selectStar(id,source=null,offset=0){
   const star=graph.byId.get(id);
   if(!star)return;
   if(!history.state?.starView)history.pushState({starView:id},'',location.href);
   else if(history.state.starView!==id)history.replaceState({starView:id},'',location.href);
-  stop();request?.abort();selected=id;page=0;
+  const switching=selected && selected!==id;
+  const start=source?.getBoundingClientRect();
+  if(switching && source)visits.push({id:selected,offset:relay.offset});
+  stop();request?.abort();selected=id;
   list.hidden=true;
   $('listView').textContent='⠿ 人物列表';
   stage.className='focused';sky.inert=true;
   face($('portrait'),star.person);
   $('memory').textContent='一起的回憶 · '+star.person.count+' 張';
-  reveal(detail);
-  drawFriends();
+  if(detail.hidden)reveal(detail);
+  relay.show(star,visits.at(-1)?.id,offset);
+  if(switching && !reduced.matches){
+    const portrait=$('portrait');
+    portrait.getAnimations().forEach(a=>a.cancel());
+    const end=portrait.getBoundingClientRect();
+    const from=start ? {transform:'translate('+(start.x-end.x+(start.width-end.width)/2)+'px,'+
+      (start.y-end.y+(start.height-end.height)/2)+'px) scale('+start.width/end.width+')'} :
+      {opacity:0,transform:'scale(.8)'};
+    portrait.animate([from,{transform:'none',opacity:1}],{duration:460,easing:'cubic-bezier(.22,.7,.25,1)'});
+  }
   $('closeFocus').focus({preventScroll:true});
 }
 let renderedData;
@@ -79,7 +71,7 @@ function resize(){
     renderedData=data;
   }
   if(selected && !graph.byId.has(selected)) overview();
-  if(selected)drawFriends();
+  if(selected)relay.layout();
   if(changed || !sky.inert){
     resizeSky();
     paint();
@@ -90,6 +82,7 @@ function overview(showList=false){
   request?.abort();download?.abort();
   if(selfieURL) URL.revokeObjectURL(selfieURL);
   selfieURL=null;
+  relay.clear();visits.length=0;
   selected=null;detail.hidden=true;album.hidden=true;stage.hidden=false;
   $('albumFace').removeAttribute('src');$('photos').replaceChildren();
   stage.className=showList?'listing':'';
@@ -116,7 +109,10 @@ async function refresh(){
       $('empty').textContent='星空正等待第一張照片';
       $('people').replaceChildren(...data.people.map(p=>tile(p,p.count+' 張')));
       resize();
-      if(selected)selectStar(selected);
+      if(selected){
+        for(let i=visits.length-1;i>=0;i--)if(!graph.byId.has(visits[i].id))visits.splice(i,1);
+        selectStar(selected,null,relay.offset);
+      }
     }
     $('queue').textContent='';
   }catch(e){$('queue').textContent='無法更新星空，請重新整理。'+e.message;}

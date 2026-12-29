@@ -21,6 +21,7 @@
   <script defer src="assets/galaxy-layout.js"></script>
   <script defer src="assets/galaxy-dust.js"></script>
   <script defer src="assets/people-sphere.js"></script>
+  <script defer src="assets/people-relay.js"></script>
   <script defer src="assets/people.js"></script>
   <script defer src="assets/selfie.js"></script>
 </head>
@@ -38,11 +39,11 @@
     <button id="twins" aria-label="查看或更換新人合照"><i></i><i></i><img id="coupleImage" draggable="false" hidden alt="新人合照"></button>
     <input hidden type="file" id="coupleFile" accept="image/*">
     <div id="detail" hidden>
-      <svg id="rays" aria-hidden="true"></svg>
+      <svg id="rays" aria-hidden="true"><ellipse id="track"/><path id="halfTrack"/><path id="trail"/></svg>
       <button class="close" id="closeFocus" aria-label="返回星空">← 返回星空</button>
       <div id="primary"><img id="portrait" alt="選取的人物"><p id="memory"></p><button class="gold" id="openAlbum">查看合照 ↗</button></div>
       <div id="friends"></div>
-      <button id="more" hidden></button>
+      <button class="close" id="previousGuest" hidden>← 上一位</button>
     </div>
     <div id="listPanel" hidden><h2>人物列表</h2><div id="people"></div></div>
     <div id="empty" role="status">正在尋找星光…</div>
