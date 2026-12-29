@@ -172,3 +172,18 @@
     radial-gradient(ellipse at 90% 80%,#19477e,transparent 43%),
     linear-gradient(135deg,#061333,#122d5a 55%,#071a3e);
 }
+
+/* Keep the moving disks clear of labels and the album action. */
+.sphere-person:not(.portrait) { border-radius:50%; height:144px; }
+.sphere-person .avatar-wrap { flex:none; }
+.sphere-person .count { pointer-events:none; }
+.crowded .sphere-person:not(.portrait) .count { display:none; }
+.crowded .couple-placeholder span { display:none; }
+.crowded .couple-placeholder svg { width:65%; height:auto; }
+.universe.is-focused .focus-card {
+  top:auto; bottom:0; right:50%; transform:translateX(50%);
+  width:min(100%,360px); padding:0 48px 0 16px; border-radius:8px;
+}
+.is-focused .focus-card :is(.eyebrow,h2,#focusCount) { display:none; }
+.is-focused .focus-card .album-button { height:44px; padding:0; border:0; margin:0; }
+.is-focused .focus-close { top:0; right:0; width:44px; height:44px; }

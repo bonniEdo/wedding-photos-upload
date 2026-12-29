@@ -1,4 +1,4 @@
-/* Satellite gallery with a fixed-size visible orbit. */
+/* Satellite gallery with a three-track layout. */
 (function () {
   const el = id => document.getElementById(id);
   const sphere = el('sphere');
@@ -18,8 +18,7 @@
   function coasting() { return Math.abs(velocityX)+Math.abs(velocityY) > .00004; }
   const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
   const compact = matchMedia('(max-width: 800px), (pointer: coarse)');
-  const visibleNodes = new Set();
-  let rx, ry, tilt, diameter, focusProgress = 0;
+  let scene, focusProgress = 0;
   const sparks = Array.from({length: 5}, () => {
     const dot = document.createElement('i');
     dot.className = 'orbit-spark';
@@ -27,13 +26,6 @@
     return dot;
   });
 
-  // Orthographic projection of a tilted circular orbit. The track, dust and
-  // portraits share this projection, including on tall, narrow screens.
-  function orbitPoint(angle, factor = 1) {
-    const x = Math.sin(angle)*rx*factor;
-    const z = Math.cos(angle);
-    return {x:width/2+x, y:height*.47+z*ry*factor-x*tilt, z};
-  }
   function paintSky() {
     if (!ctx) return;
     const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -44,11 +36,11 @@
     ['#ffc87333','#ffdb94cc','#d3b07044','#ffda9188','#ffd39544']
       .forEach((color,i)=>light.addColorStop(i/4,color));
     ctx.strokeStyle = light;
-    for (const k of [1,.86]) {
-      ctx.globalAlpha = k===1 ? .88 : .3;
+    for (const track of scene.tracks) {
+      ctx.globalAlpha = .85;
       ctx.beginPath();
       for(let i=0;i<=360;i++) {
-        const p=orbitPoint(TAU*i/360,k);
+        const p=scene.point(track,TAU*i/360);
         ctx.lineTo(p.x,p.y);
       }
       ctx.closePath();
@@ -56,51 +48,42 @@
     }
     ctx.fillStyle='#ffdfa1';
     for(let i=0;i<110;i++) {
-      const p=orbitPoint(i*2.4,1+.036*Math.sin(i*43));
+      const p=scene.point(scene.tracks[i%3],i*2.4);
       ctx.globalAlpha=.25+.55*Math.cos(i)**2;
       ctx.beginPath();
-      ctx.arc(p.x,p.y,.4+.65*Math.sin(i)**4,0,TAU);
+      ctx.arc(p.x+6*Math.sin(i*43),p.y+6*Math.cos(i*11),.4+.65*Math.sin(i)**4,0,TAU);
       ctx.fill();
     }
   }
   function sizeScene() {
     if (sphere.hidden) return;
     width=sphere.clientWidth; height=sphere.clientHeight;
-    diameter=Math.min(width*.208,height*.212,154);
-    rx=(width-diameter-18)*.48;
-    ry=height*.293;
-    tilt=Math.min(.21,height*.115/rx);
-    sphere.style.setProperty('--core',Math.min(width*.29,height*.302,224)+'px');
+    if (!width || !height) return;
+    scene=satelliteLayout(width,height,nodes.length);
+    for(const node of nodes) node.dx=node.dy=0;
+    sphere.style.setProperty('--core',scene.core+'px');
     sphere.style.setProperty('--globe',Math.min(width*.97,height*.89)+'px');
     paintSky();
     wake();
   }
 
-  function place(node, angle, emergence) {
-    const {button,person}=node;
-    const p=orbitPoint(angle);
-    const focused=person.id===selected;
-    const active=focused||person.id===hovered;
-    const t=focused ? focusProgress : 0;
-    const depth=(1+p.z)/2;
-    const size=diameter*(.45+.55*depth)*zoom*(active&&!focused?1.1:1)*(active?1:emergence);
-    const x=p.x+(width/2-p.x)*t, y=p.y+(height*.47-p.y)*t;
+  function place(node, focus) {
+    const {button,person,depth=1}=node;
+    const focused=node===focus;
+    const active=focused || person.id===hovered;
     if(button.hidden) button.hidden=false;
     button.classList.toggle('portrait',focused);
     button.classList.toggle('active',active);
-    button.classList.toggle('distant',p.z<.32);
+    button.classList.toggle('distant',depth<.58);
     if(focused) {
-      const d=Math.round(size+(Math.min(width*.48,204)-size)*t);
+      const d=Math.round(Math.min(width*.38,176)*(.65+.35*focusProgress));
       button.style.setProperty('--portrait-size',d+'px');
-      button.style.transform='translate3d('+Math.round(x-d/2)+'px,'+Math.round(y-d/2)+'px,0)';
+      button.style.transform='translate3d('+Math.round((width-d)/2)+'px,'+Math.round(height*.47-d/2)+'px,0)';
     } else {
-      button.style.transform='translate3d('+(x-72)+'px,'+(y-72)+'px,0) scale('+size/144+')';
+      button.style.transform='translate3d('+(node.x-72)+'px,'+(node.y-72)+'px,0) scale('+node.r/72+')';
     }
-    button.style.zIndex=active?'1800':String(1000+Math.round(p.z*400));
-    // Keep the backing opaque so no part of the orbit crosses a face.
-    node.image.style.opacity=active?'1':String((.28+.72*depth)*(selected ? .22 : 1));
-    button.style.pointerEvents=emergence<.2&&!active?'none':'auto';
-    visibleNodes.add(node);
+    button.style.zIndex=active?'1800':String(1000+Math.round(depth*20));
+    node.image.style.opacity=active?'1':((.5+.5*depth)*(selected ? .45 : 1)).toFixed(2);
   }
 
   function draw(time) {
@@ -127,33 +110,13 @@
 
     if(selected) focusProgress=reducedMotion.matches?1:Math.min(1,focusProgress+dt/280);
     const n=nodes.length;
-    // Scroll an unbounded sequence past the back seam. Only six or seven
-    // portraits need transforms even when the album has hundreds of people.
-    const slots=Math.min(n,6.8);
-    const phase=(yaw+pitch)*slots/TAU+(n===1?0:.5);
-    const old=[...visibleNodes];
-    visibleNodes.clear();
-    if(n) {
-      const first=Math.ceil(-slots/2-phase);
-      // Load the next thumbnail on either side before it reaches the seam.
-      if(n>7) for(const i of [first-1,first+7]) {
-        const image=nodes[((i%n)+n)%n].image;
-        if(image.loading==='lazy') image.loading='eager';
-      }
-      for(let i=first;i<slots/2-phase;i++) {
-        const node=nodes[((i%n)+n)%n];
-        const angle=(i+phase)*TAU/slots;
-        const opacity=n<=6?1:clamp((Math.PI-Math.abs(angle))/.61,0,1);
-        place(node,angle,opacity);
-      }
-    }
-    if(selected) {
-      const chosen=nodes.find(node=>node.person.id===selected);
-      if(chosen && !visibleNodes.has(chosen)) place(chosen,0,1);
-    }
-    for(const node of old) if(!visibleNodes.has(node)) node.button.hidden=true;
+    if (!scene) return;
+    const focus=selected ? nodes.find(node=>node.person.id===selected) : null;
+    scene.layout(nodes,yaw+pitch,zoom,focus,dt);
+    for(const node of nodes) place(node,focus);
     sparks.forEach((spark,i)=>{
-      const p=orbitPoint(i*TAU/5+yaw+pitch);
+      const track=scene.tracks[i%3];
+      const p=scene.point(track,i*TAU/5+(yaw+pitch)*track.speed);
       spark.style.transform='translate3d('+p.x+'px,'+p.y+'px,0)';
     });
     el('couple').style.opacity=selected?'0':'1';
@@ -210,8 +173,6 @@
     wake();
   }
   function render(people) {
-    visibleNodes.clear();
-    const existing = new Set(nodes.map(n=>n.person.id));
     const previousSelected = selected;
     nodes = [];
     const fragment = document.createDocumentFragment();
@@ -226,23 +187,20 @@
       const fallback = document.createElement('span'); fallback.className = 'avatar-fallback'; fallback.textContent = '✧'; fallback.setAttribute('aria-hidden', 'true');
       img.decoding='async';
       wrap.append(img, fallback);
-      if(index<7 && !listMode && !existing.has(person.id) && !reducedMotion.matches){
-        wrap.animate([{scale:'.1'},{scale:'1'}],
-          {duration:440,delay:Math.min(index,12)*35,easing:'ease-out',fill:'backwards'});
-      }
       const count = document.createElement('span'); count.className = 'count'; count.textContent = `${person.count} 張`;
       button.append(wrap, count);
       button.addEventListener('pointerenter', event => { if (event.pointerType === 'touch' || coasting() || dragging || selected || listMode) return; hovered = person.id; wake(); });
       button.addEventListener('pointerleave', () => { if (hovered === person.id) { hovered = null; interactionTime = performance.now(); wake(); } });
       button.addEventListener('focus', () => { if (!selected && !listMode) { hovered = person.id; wake(); } });
       button.addEventListener('blur', () => { if (hovered === person.id) { hovered = null; wake(); } });
-      button.addEventListener('click', event => { if ((!listMode && moved && event.detail !== 0)) return; if (listMode) onSelect(person.id); else focus(person.id); });
+      button.addEventListener('click', event => { if (!listMode && moved && event.detail !== 0) return; if (listMode) onSelect(person.id); else focus(person.id); });
       nodes.push({person,index,button,count,image:img});
       fragment.append(button);
     });
     el('spherePeople').replaceChildren(); el('people').replaceChildren();
     (listMode ? el('people') : el('spherePeople')).append(fragment);
     nodes.forEach(applyNodeView);
+    sphere.classList.toggle('crowded',people.length>12);
     el('personTotal').textContent = people.length ? `${people.length} 位相遇的人` : '';
     sphere.classList.toggle('has-empty', !people.length);
     hovered = null;
@@ -278,7 +236,6 @@
     el('sceneTitle').textContent=value?'人物列表':'相遇星球';
     const destination=value?el('people'):el('spherePeople');
     const fragment=document.createDocumentFragment();
-    visibleNodes.clear();
     for(const node of nodes) {
       applyNodeView(node);
       fragment.append(node.button);
