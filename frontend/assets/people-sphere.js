@@ -41,9 +41,13 @@ const fadeTime=450;
 function portraitSize(){
   return Math.min(52,Math.max(36,width*.04));
 }
+function rayScale(){
+  return width<700 ? 1.42 : 1.6;
+}
 function bounds(s){
   return {x:(s.px-width/2)*scale,y:(s.py-height/2)*scale,
-    r:portraitSize()*(1+.28*s.depth)/2+2};
+    // Reserve the full tip-to-tip diameter, including during fade-out.
+    r:portraitSize()*(1+.28*s.depth)*rayScale()/2+2};
 }
 function clearance({x,y,r},others){
   const center=width<700?54:80;
@@ -65,11 +69,11 @@ function checkPreviews(now){
     const gap=clearance(box,occupied);
     if(now>=until || gap<3){
       s.button.classList.remove('previewing');
-      if(gap<3)s.button.firstChild?.remove();
+      if(gap<3)s.button.replaceChildren();
       previews.delete(s);
       continue;
     }
-    if(until===Infinity && gap<11)retire(s,now);
+    if(until===Infinity && gap<(width<700?6:11))retire(s,now);
     s.button.style.setProperty('--preview-size',portraitSize()/scale+'px');
     occupied.push(box);
   }
@@ -78,7 +82,7 @@ function previewGuest(now){
   nextPreview=now+300;
   const occupied=Array.from(previews.keys(),bounds);
   const candidates=orbit.stars.filter(s=>s.person.thumbnail && !s.failed &&
-    !previews.has(s) && clearance(bounds(s),occupied)>16);
+    !previews.has(s) && clearance(bounds(s),occupied)>(width<700?9:16));
   const fresh=candidates.filter(s=>s.person.id!==previousGuest);
   const pool=fresh.length?fresh:candidates;
   if(!pool.length)return;
@@ -98,7 +102,10 @@ function previewGuest(now){
     img.alt='';img.draggable=false;
     img.onerror=()=>{s.failed=true;img.remove();};
     img.src=WeddingAPI.url(s.person.thumbnail);
-    button.append(img);
+    const rays=document.createElement('span');
+    rays.className='portrait-rays';
+    rays.setAttribute('aria-hidden','true');
+    button.append(img,rays);
   }
   // Start each fade on a separate tick even if several downloads finish together.
   if(!button.firstChild.naturalWidth){loadingGuest=s;nextPreview=now+100;return;}
@@ -231,6 +238,7 @@ function drawStars(graph){
   orbit=graph;
   width=sky.clientWidth;
   height=sky.clientHeight;
+  map.style.setProperty('--ray-scale',rayScale());
   prepareDust(width,height);
   for(const [i,s] of graph.stars.entries()){
     const button=document.createElement('button');
