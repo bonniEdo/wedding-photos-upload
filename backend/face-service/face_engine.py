@@ -129,7 +129,8 @@ def atomic_image(path, pixels):
     try:
         if not cv2.imwrite(str(temporary), pixels):
             raise OSError(f'Cannot save image: {path.name}')
-        with temporary.open('rb') as stream:
+        # Windows requires a writable handle for os.fsync.
+        with temporary.open('r+b') as stream:
             os.fsync(stream.fileno())
         os.replace(temporary, path)
     finally:
