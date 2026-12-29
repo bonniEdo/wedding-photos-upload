@@ -32,6 +32,8 @@ main {overflow:clip}
 #stage.focused::before,#stage.listing::before {opacity:.24}
 .mast {min-height:calc(22svh - 18px)}
 @media(min-width:901px){
+  #stage {height:calc(61svh - 40px)}
+  .mast {min-height:calc(22svh - 42px)}
   #stage:not([hidden]) ~ .vow {padding-top:10svh}
 }
 @media(max-width:900px){
