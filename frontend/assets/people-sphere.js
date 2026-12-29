@@ -16,7 +16,11 @@ function positionLine(line,x,y,u,v){
 const sky=$('sky'), map=$('map'), pointers=new Map();
 let scale=1,vx=0,vy=0,frame=0,last=0,moved=false;
 let orbit, width=1, height=1, pending=0;
-// Rotate about screen axes, so dragging sideways still works after a quarter turn.
+// Spin in the disk plane. Camera pitch ranges from face-on to edge-on.
+let pitch=0;
+function defaultTilt(){
+  return width<height ? .53 : .89;
+}
 const axes=[[1,0,0],[0,1,0],[0,0,1]];
 function turn(a,b,radians){
   const sin=Math.sin(radians),cos=Math.cos(radians);
@@ -28,7 +32,8 @@ function turn(a,b,radians){
 }
 function rotate(dx,dy=0){
   turn(axes[0],axes[2],dx*2.8/(width*scale));
-  turn(axes[1],axes[2],dy*2.8/(height*scale));
+  const base=defaultTilt();
+  pitch=Math.max(-base,Math.min(Math.PI/2-base,pitch+dy*2.4/(height*scale)));
 }
 function project(axis,s){
   return axis[0]*s.u+axis[1]*s.v+axis[2]*s.z;
@@ -123,11 +128,16 @@ function idleTick(now){
 function paint(){
   if(!orbit)return;
   map.style.transform='scale('+scale+')';
-  const horizontal=axes[0].map((x,i)=>disk.x*x+disk.side*axes[2][i]);
-  const vertical=axes[0].map((x,i)=>disk.y*x+disk.rise*axes[2][i]+.25*axes[1][i]);
-  drawDust(horizontal,vertical);
+  const portrait=width<height;
+  const angle=portrait ? .52 : .22;
+  const tilt=Math.max(0,Math.min(Math.PI/2,defaultTilt()+pitch));
+  const c=Math.cos(angle),s=Math.sin(angle),foreshorten=Math.cos(tilt),near=Math.sin(tilt);
+  const radius=.45*Math.min(width,height/Math.max(.56,Math.hypot(s,c*foreshorten)));
+  const horizontal=axes[0].map((x,i)=>radius/width*(c*x-s*(foreshorten*axes[2][i]+near*axes[1][i])));
+  const vertical=axes[0].map((x,i)=>radius/height*(s*x+c*(foreshorten*axes[2][i]+near*axes[1][i])));
+  drawDust(horizontal,vertical,foreshorten);
   for(const s of orbit.stars){
-    const depth=s.depth=project(axes[2],s);
+    const depth=s.depth=near*project(axes[2],s)-foreshorten*s.v;
     s.px=width*(.5+project(horizontal,s));
     s.py=height*(.5+project(vertical,s));
     s.button.style.transform='translate3d('+s.px+'px,'+s.py+'px,0) translate(-50%,-50%) scale('+(1+.28*depth)+')';
@@ -239,7 +249,7 @@ function drawStars(graph){
     s.button=button;
     const phase=i*Math.PI*(3-Math.sqrt(5));
     const radius=.48+.5*((i*.41421356+.3)%1);
-    s.v=.16*Math.sin(i*4.1);
+    s.v=.055*Math.sin(i*4.1);
     s.u=radius*Math.cos(phase);
     s.z=radius*Math.sin(phase);
     button.style.setProperty('--size',Math.min(width<600?7:11,2+Math.log2(s.person.count+1)*1.15)+'px');

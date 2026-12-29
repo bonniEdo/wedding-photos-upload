@@ -3,15 +3,15 @@
 const dustCanvas=document.getElementById('dust');
 const dustContext=dustCanvas.getContext('2d');
 let dust,buffer,sourceURL;
-const disk={x:.44,y:.35,side:-.11,rise:.19};
+const sourceDisk={x:.44,y:.35,side:-.11,rise:.19};
 function prepareDust(w,h){
   const ratio=Math.min(1.5,Math.sqrt(790000/(w*h)));
   dustCanvas.width=Math.round(w*ratio);
   dustCanvas.height=Math.round(h*ratio);
   buffer=dustContext.createImageData(dustCanvas.width,dustCanvas.height);
   const mobile=matchMedia('(max-width:700px)').matches;
-  disk.x=mobile ? .37 : .44;
-  disk.y=mobile ? .31 : .35;
+  sourceDisk.x=mobile ? .37 : .44;
+  sourceDisk.y=mobile ? .31 : .35;
   const url=mobile?'assets/galaxy-mobile.png':'assets/galaxy.png';
   if(sourceURL===url)return;
   sourceURL=url;
@@ -37,22 +37,34 @@ function prepareDust(w,h){
       const x=(i/W-(mobile ? .481 : .494))*(mobile?1.11:1.08);
       const y=(j/H-(mobile ? .463 : .47))*(mobile?1.36:1.57);
       // Invert the initial oblique projection to recover disk coordinates.
-      const z=(disk.x*y-disk.y*x)/(disk.x*disk.rise-disk.y*disk.side);
-      const u=(x-disk.side*z)/disk.x;
+      const z=(sourceDisk.x*y-sourceDisk.y*x)/(sourceDisk.x*sourceDisk.rise-sourceDisk.y*sourceDisk.side);
+      const u=(x-sourceDisk.side*z)/sourceDisk.x;
       const fade=Math.min(1,(1.15-Math.hypot(u,z))*4);
       if(fade<=0)continue;
-      points.push(u,(random()+random()-1)*.065,z,(light-14)*fade);
+      // Wind the elongated photographic dust lanes around the nucleus.
+      const r=Math.hypot(u,z);
+      const phi=Math.atan2(z,u)+3.8*r;
+      points.push(r*Math.cos(phi),(random()+random()-1)*.035,r*Math.sin(phi),(light-14)*fade);
+    }
+    // A faint second pair of arms fills the space between bright clusters.
+    for(let i=0;i<68000;i++){
+      const r=Math.sqrt(random());
+      const phi=(i%2)*Math.PI+3.8*r+1.45+(random()+random()-1)*1.65;
+      points.push(r*Math.cos(phi),(random()+random()-1)*.04,r*Math.sin(phi),
+        (14+random()**5*115)*Math.min(1,(1-r)*6));
     }
     dust=new Float32Array(points);
     paint();
   };
   image.src=url;
 }
-function drawDust(horizontal,vertical){
+function drawDust(horizontal,vertical,foreshorten){
   if(!dust)return;
   const {width:w,height:h,data}=buffer;
   data.fill(0);
-  const gain=w*h/270000;
+  // Reduce exposure as the disk compresses into a dense edge-on band.
+  const exposure=Math.min(1,.09+2.8*foreshorten);
+  const gain=exposure*Math.min(w*h,2*h*h,1.4*w*w)/210000;
   // Bilinear splats keep subpixel motion smooth without thousands of draw calls.
   for(let i=0;i<dust.length;i+=4){
     const u=dust[i],v=dust[i+1],z=dust[i+2];
