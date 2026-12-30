@@ -18,7 +18,17 @@ main {overflow:clip}
   content:"";position:absolute;pointer-events:none;z-index:-1;
   left:50%;top:50%;transform:translate(-49.4%,-47%);
   width:108%;height:157%;
-  background:url(galaxy.png) center/100% 100% no-repeat;
+  /* Keep the rim and the horizon artwork in the same coordinate system. */
+  --earth:url(galaxy.png);
+  --curve:100% 45% at 48% 134.25%;
+  background:
+    radial-gradient(ellipse var(--curve),
+      transparent 97%,#ffc16c38 99.4%,#ffe2a9ce 100%,
+      #ffc16c59 100.55%,#fbb55a20 102%,transparent 106%),
+    var(--earth);
+  background-position:center;
+  background-size:100% 100%;
+  background-repeat:no-repeat;
   filter:saturate(.86);
   opacity:.93;
   mask-image:linear-gradient(transparent 84%,#000 88%,#000 96%,transparent);
@@ -117,7 +127,8 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
   #stage::before {
     width:111%;height:136%;
     transform:translate(-48.1%,-46.3%);
-    background-image:url(galaxy-mobile.png);
+    --earth:url(galaxy-mobile.png);
+    --curve:100% 23% at 48.5% 115.12%;
     background-size:100% 100%;
     mask-image:linear-gradient(transparent 86%,#000 91% 96%,transparent);
     filter:saturate(.9);
