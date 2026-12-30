@@ -45,3 +45,34 @@ await supervise({launch,signal:new AbortController().signal,diagnose:async()=>[]
 assert.equal(launches,6);
 assert.equal(kills,5);
 console.log('PASS DNS comparison, log filtering, reconnect, stop and retry cap');
+
+for(const ngrokOnly of [false,true]){
+  const abort=new AbortController();
+  const log=[];
+  const url='https://test.ngrok-free.dev';
+  await supervise({
+    signal:abort.signal,ngrokOnly,
+    launch(){log.push('cf');return launch();},
+    launchNgrok(){
+      log.push('ngrok');
+      const child=Object.assign(new EventEmitter(),{
+        pid:100,exitCode:null,stdout:new PassThrough(),stderr:new PassThrough(),
+        kill(){this.exitCode=0;this.emit('close',0);}
+      });
+      queueMicrotask(()=>{
+        child.stdout.write(JSON.stringify({msg:'started tunnel',url:'http://test.ngrok-free.dev'})+'\n');
+        child.stdout.write(JSON.stringify({msg:'started tunnel',url})+'\n');
+      });
+      return child;
+    },
+    setOrigin(){},diagnose:async()=>[],
+    check:async (origin,_,{provider})=>{
+      if(provider==='cloudflared')throw new Error('DNS');
+      log.push(provider+' check '+origin);
+    },
+    publish:async origin=>log.push('publish '+origin),
+    sleep:async ms=>{if(ms===60000)abort.abort();}
+  });
+  assert.deepEqual(log,[...(ngrokOnly?[]:['cf','cf','cf']),'ngrok','ngrok check '+url,'publish '+url]);
+}
+console.log('PASS ngrok fallback after three attempts and direct ngrok mode');

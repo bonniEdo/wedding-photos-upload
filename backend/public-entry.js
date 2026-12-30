@@ -7,19 +7,23 @@ const pages=/^\/(?:|(?:people|photos|wall|selfie)\.html|config\.js|assets\/(?!ad
 const reads=/^\/api\/(?:config|wall(?:\/qr)?|photos\/(?:status|[\w-]+\/(?:original|image))|face\/(?:people(?:\/[\w-]+\/(?:portrait|photos))?|thumbs\/[\w-]+\.jpg))$/;
 const writes=new Set(['/api/guest/login','/api/guest/logout','/api/photos/upload','/api/face/find']);
 
-function publicEntry(app,getOrigin,instance){
+function publicEntry(app,getOrigin,instance,getProvider=()=>'cloudflared'){
   return (req,res)=>{
     const origin=getOrigin();
     const route=req.url.split('?')[0];
     const reject=status=>{res.writeHead(status,{'Cache-Control':'no-store'});res.end();};
+    const ngrok=getProvider()==='ngrok';
+    // ngrok appends its own value after any client-supplied entries.
+    const last=value=>value?.split(',').at(-1).trim();
+    const proto=req.headers['x-forwarded-proto'];
     if(!origin || 'https://'+req.headers.host!==origin ||
-       req.headers['x-forwarded-proto']!=='https')return reject(403);
+       (ngrok?last(proto):proto)!=='https')return reject(403);
     if(instance && !process.env.PUBLIC_UPLOAD_URL && route.startsWith('/api/wall'))return reject(503);
     if(req.headers.origin && req.headers.origin!==origin)return reject(403);
     if(req.method==='POST'){
       if(!writes.has(route)||req.headers.origin!==origin)return reject(403);
     }else if(!['GET','HEAD'].includes(req.method)||!(pages.test(route)||reads.test(route)))return reject(404);
-    const ip=req.headers['cf-connecting-ip'];
+    const ip=ngrok?last(req.headers['x-forwarded-for']):req.headers['cf-connecting-ip'];
     if(!isIP(ip||''))return reject(403);
     req.headers['x-forwarded-for']=ip;
     delete req.headers['x-forwarded-host'];

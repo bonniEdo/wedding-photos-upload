@@ -37,14 +37,15 @@ for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>stop());
 process.on('exit',()=>{for(const child of children)child.kill();});
 function run(bin,args,service=false,pipe=false){
   const childEnv={...env};
-  if(bin==='cloudflared'){
+  if(bin!=='ngrok')delete childEnv.NGROK_AUTHTOKEN;
+  if(bin==='cloudflared'||bin==='ngrok'){
     for(const key of Object.keys(childEnv)){
       if(/^(GUEST_|ADMIN_|GOOGLE_|WEDDING_|FACE_|TUNNEL_|DATA_DIR$)/i.test(key))delete childEnv[key];
     }
   }
   const child=spawn(bin,args,{env:childEnv,stdio:pipe?['ignore','pipe','pipe']:'inherit',windowsHide:true});
   children.add(child);
-  if(bin!=='cloudflared')child.once('error',()=>stop(new Error('無法啟動 '+path.basename(bin)+'，請確認已安裝並加入 PATH')));
+  if(!pipe)child.once('error',()=>stop(new Error('無法啟動 '+path.basename(bin)+'，請確認已安裝並加入 PATH')));
   child.once('close',code=>{
     children.delete(child);
     if(service&&!stopping)stop(new Error(path.basename(bin)+' 已停止 ('+code+')'));
@@ -110,21 +111,23 @@ async function start(){
   }
   console.log('本機管理 '+base+'/admin-people.html');
   if(local)return console.log('僅本機測試 '+base+'/photos.html');
-  let origin;
+  let origin,provider;
   const instance=require('node:crypto').randomUUID();
   try{
-    gateway=http.createServer({requestTimeout:180000,headersTimeout:15000},publicEntry(api.app,()=>origin,instance));
+    gateway=http.createServer({requestTimeout:180000,headersTimeout:15000},publicEntry(api.app,()=>origin,instance,()=>provider));
     gateway.listen(0,'127.0.0.1');
     await once(gateway,'listening');
     const target='http://127.0.0.1:'+gateway.address().port;
     await require('./quick-tunnel').supervise({
       instance,signal:shutdownSignal.signal,
       launch:()=>run('cloudflared',['tunnel','--no-autoupdate','--url',target],false,true),
-      setOrigin(url){origin=url;env.PUBLIC_UPLOAD_URL='';},
+      ngrokOnly:process.argv.includes('--ngrok'),
+      launchNgrok:()=>run('ngrok',['http',target,'--inspect=false','--log=stdout','--log-format=json'],false,true),
+      setOrigin(url,source){origin=url;provider=source;env.PUBLIC_UPLOAD_URL='';},
       async publish(url){
         env.PUBLIC_UPLOAD_URL=url+'/photos.html';
         console.log(await require('qrcode').toString(env.PUBLIC_UPLOAD_URL,{type:'terminal',small:true}));
-        console.log('賓客測試網址 '+env.PUBLIC_UPLOAD_URL+'\n請私下分享邀請碼。按 Ctrl+C 關閉，重啟後網址會改變。');
+        console.log('賓客測試網址 '+env.PUBLIC_UPLOAD_URL+'\n請私下分享邀請碼。按 Ctrl+C 關閉，請以本次顯示的網址為準。');
       }
     });
   }catch(error){

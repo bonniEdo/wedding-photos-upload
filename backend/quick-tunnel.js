@@ -52,41 +52,76 @@ function readConnector(child,signal,onURL){
   });
 }
 
-async function supervise({launch,instance,setOrigin,publish,signal,check=waitForTunnel,
-  diagnose=compareDNS,sleep=delay}){
-  for(let attempt=1;attempt<=3&&!signal.aborted;attempt++){
+function readNgrok(child,signal,onURL){
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error('ngrok 未在 60 秒內回報 HTTPS 網址')),60000);
+    signal.addEventListener('abort',()=>{clearTimeout(timer);reject(signal.reason);},{once:true});
+    let found=false;
+    for(const input of [child.stdout,child.stderr]){
+      createInterface({input,crlfDelay:Infinity}).on('line',line=>{
+        if(signal.aborted)return;
+        // Never print raw agent logs. Authentication errors can contain the token.
+        const code=line.match(/ERR_NGROK_\d+/)?.[0];
+        if(code)console.warn('[ngrok]',code,'請確認帳號授權與連線額度');
+        if(found)return;
+        let event;
+        try{event=JSON.parse(line);}catch{return;}
+        if(event.msg!=='started tunnel'||typeof event.url!=='string')return;
+        const match=event.url.match(/^https:\/\/([a-z0-9-]+\.ngrok(?:-free)?\.(?:dev|app|io))\/?$/i);
+        if(!match)return;
+        found=true;
+        clearTimeout(timer);
+        const origin='https://'+match[1].toLowerCase();
+        onURL(origin);
+        resolve(origin);
+      });
+    }
+  });
+}
+
+async function supervise(options){
+  if(!options.ngrokOnly)await monitor(options,'cloudflared',3,readConnector);
+  if(options.signal.aborted||!options.launchNgrok)return;
+  console.log(options.ngrokOnly?'使用 ngrok 測試':'Cloudflare 無法使用，自動切換至 ngrok 備援。');
+  await monitor({...options,launch:options.launchNgrok},'ngrok',1,readNgrok);
+}
+
+async function monitor({launch,instance,setOrigin,publish,signal,check=waitForTunnel,
+  diagnose=compareDNS,sleep=delay},provider,limit,connect){
+  for(let attempt=1;attempt<=limit&&!signal.aborted;attempt++){
     const controller=new AbortController();
     const active=AbortSignal.any([signal,controller.signal]);
     const child=launch();
     const closed=new Promise(resolve=>child.once('close',code=>{
-      controller.abort(new Error('cloudflared 已停止，結束碼 '+code));
+      controller.abort(new Error(provider+' 已停止，結束碼 '+code+(provider==='ngrok'?'，請確認 ngrok config add-authtoken 已設定':'')));
       resolve();
     }));
     let missing=false;
     child.once('error',error=>{
       missing=error.code==='ENOENT';
-      controller.abort(new Error('cloudflared '+error.code+'，請確認已安裝且可從 PATH 執行'));
+      controller.abort(new Error(provider+' '+error.code+'，請確認已安裝且可從 PATH 執行'));
     });
     try{
-      const origin=await readConnector(child,active,url=>{
-        setOrigin(url);
+      const origin=await connect(child,active,url=>{
+        setOrigin(url,provider);
         console.log('待驗證網址（暫勿分享） '+url+'/photos.html');
         const host=new URL(url).hostname;
         diagnose(host).then(results=>{
           if(!active.aborted)console.log('DNS 比對 '+host+'\n'+results.join('\n'));
         }).catch(()=>console.warn('DNS 比對暫時無法使用'));
       });
-      await check(origin,instance,{signal:active});
+      await check(origin,instance,{provider,signal:active});
       active.throwIfAborted();
       await publish(origin);
       // Keep monitoring the registered process and the actual guest page.
       while(!active.aborted){
         await sleep(60000,undefined,{signal:active});
-        await check(origin,instance,{signal:active,attempts:5});
+        active.throwIfAborted();
+        await check(origin,instance,{provider,signal:active,attempts:5});
       }
       active.throwIfAborted();
     }catch(error){
-      if(!signal.aborted)console.warn('公開連線失敗（'+attempt+'/3）',active.reason?.message||error.message);
+      if(!signal.aborted)console.warn('公開連線失敗（'+attempt+'/'+limit+'）',active.reason?.message||error.message);
     }finally{
       controller.abort();
       setOrigin(null);
@@ -96,7 +131,7 @@ async function supervise({launch,instance,setOrigin,publish,signal,check=waitFor
         if(child.exitCode===null&&!child.signalCode)child.kill('SIGKILL');
       }
     }
-    if(missing||signal.aborted||attempt===3)break;
+    if(missing||signal.aborted||attempt===limit)break;
     console.log('舊網址已停用，將自動重建 Tunnel。本機服務持續運作。');
     await sleep(attempt*5000,undefined,{signal});
   }

@@ -4,7 +4,7 @@
 
 ## Walker 快速測試（方案 A）
 
-在同一台電腦跑前端、Node、Python。只有賓客入口透過 Cloudflare Quick Tunnel 暫時對外。先停止 `pnpm dev`，不要同時對同一份資料啟動兩套服務。
+在同一台電腦跑前端、Node、Python。只有賓客入口透過 Cloudflare Quick Tunnel 或備援 ngrok 暫時對外。先停止 `pnpm dev`，不要同時對同一份資料啟動兩套服務。
 
 1. 安裝 Node.js 22+、pnpm 11.3.0、[uv](https://docs.astral.sh/uv/getting-started/installation/)、Python 3.10+ 和 [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)。macOS 可用 `brew install cloudflared`，Windows 可用 `winget install --id Cloudflare.cloudflared`。安裝後重開終端機，在專案根目錄執行 `pnpm install`。
 2. 編輯 `backend/.env`，若不存在可直接建立。保留現有設定，私下產生兩組不同的隨機密碼，`GUEST_CODE` 至少 8 字元，`ADMIN_PASSWORD` 至少 12 字元。不要提交這個檔案。確認 `frontend/config.js` 的 `API_BASE` 為空字串。
@@ -24,11 +24,21 @@ DATA_DIR=./data/test-event
 
 啟動器先印出「待驗證網址」供手機測試，並分別向本機、Google（8.8.8.8）、Cloudflare（1.1.1.1）查詢臨時主機名稱，不傳送邀請碼或照片。IP 不同可能只是就近分流，查詢逾時也可能是網路限制外部 DNS。只有公開上傳頁連回本次服務才顯示 QR Code。
 
-終端機顯示 cloudflared 警告與錯誤，分享截圖前仍請遮蔽私人資訊。連線後每分鐘複查，連續驗證失敗或程序退出會重建 Tunnel，每次啟動最多兩次重建。只分享最新「賓客測試網址」，重建後需重新登入。若未安裝 cloudflared 或三次都失敗，本機服務會繼續運作。按 Ctrl+C 後再執行 `pnpm wedding` 可重新嘗試。
+終端機顯示 cloudflared 警告與錯誤，分享截圖前仍請遮蔽私人資訊。連線後每分鐘複查，連續驗證失敗或程序退出會重建 Tunnel，每次啟動最多兩次重建。只分享最新「賓客測試網址」，重建後需重新登入。若未安裝 cloudflared 或三次都失敗，會自動改用 ngrok。兩者皆不可用時保留本機服務。按 Ctrl+C 後再執行 `pnpm wedding` 可重新嘗試。
 
 若看到 DNS_PROBE_FINISHED_NXDOMAIN，先核對當次網址，保持啟動視窗開啟，再用手機行動網路交叉測試。若只有 Wi-Fi 失敗，請檢查該網路的 DNS 或網域過濾設定。
 
 Quick Tunnel 網址每次重啟會更換，請勿印成正式 QR Code。若 cloudflared 已有設定檔，請先確認它支援 Quick Tunnel。不要把開發伺服器、管理埠或 5001 直接接到公開網路。公開網址會讓所有持有邀請碼的人瀏覽目前資料目錄裡的賓客相簿及下載原圖。
+
+### ngrok 備援（Mac）
+
+1. 在 [ngrok](https://dashboard.ngrok.com/signup) 註冊並完成帳號驗證，從 [Your Authtoken](https://dashboard.ngrok.com/get-started/your-authtoken) 取得個人授權碼。授權碼只給 ngrok 使用，請勿貼在聊天、截圖、前端或 GitHub。
+2. 終端機執行 `brew install ngrok`，再執行 `ngrok version` 確認已安裝 v3。Windows 可從 [官方下載頁](https://ngrok.com/download) 安裝並加入 PATH。
+3. 使用同一個電腦帳號，依儀表板指示執行一次 `ngrok config add-authtoken 你的授權碼`，接著用 `ngrok config check` 檢查設定檔格式。無需修改專案 .env。
+4. 停止目前的婚禮系統，在根目錄執行 `pnpm wedding:ngrok`，直接測試備援。看到「賓客測試網址」後用手機行動網路掃碼。免費版首次開啟可能顯示 ngrok 提醒頁，核對網址後按 Visit Site，再輸入婚禮邀請碼，測試上傳與下載。
+5. 按 Ctrl+C 結束，再用原本的 `pnpm wedding` 或雙擊啟動。每次啟動最多試三次 Cloudflare，若無法使用再試一次 ngrok。沒有安裝 cloudflared 時直接嘗試 ngrok。`pnpm wedding:local` 不啟動任何 Tunnel。
+
+切換後流量會經過 ngrok，舊 QR Code 不會自動轉址，請使用最新網址並重新登入。啟動器使用 ngrok 預設 HTTPS 網域，關閉本機流量檢視，只轉送賓客專用入口。請勿另外將 3001 或 5001 對外轉送。免費方案有流量及請求限制，婚宴前請核對帳戶額度。
 
 ### 方案 A 的保護與限制
 

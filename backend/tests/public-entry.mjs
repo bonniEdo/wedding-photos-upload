@@ -15,7 +15,8 @@ const require=createRequire(import.meta.url);
 const {app}=require('../server');
 const entry=require('../public-entry');
 const origin='https://wedding.example';
-const server=http.createServer(entry(app,()=>origin,'test-instance'));
+let provider='cloudflared';
+const server=http.createServer(entry(app,()=>origin,'test-instance',()=>provider));
 server.listen(0,'127.0.0.1');
 await once(server,'listening');
 const headers={host:'wedding.example',origin,'cf-connecting-ip':'192.0.2.1','x-forwarded-proto':'https'};
@@ -64,6 +65,14 @@ try{
   for(let i=0;i<10;i++)assert.equal((await send('/api/face/find',' ',{cookie})).statusCode,400);
   assert.equal((await send('/api/face/find',' ',{cookie})).statusCode,429);
   assert.equal((await send('/api/face/find',' ',{cookie:await login()})).statusCode,400);
+  provider='ngrok';
+  delete headers['cf-connecting-ip'];
+  headers['x-forwarded-for']='192.0.2.5';
+  assert.equal((await send('/photos.html')).statusCode,200);
+  assert.equal((await send('/api/config')).statusCode,401);
+  assert.equal((await send('/api/config',null,{cookie:await login()})).statusCode,200);
+  assert.equal((await send('/api/admin/session',null,{cookie})).statusCode,404);
+  assert.equal((await send('/photos.html',null,{'x-forwarded-proto':'http'})).statusCode,403);
   console.log('PASS production guest entry, session quotas, image validation and local-only management');
 }finally{
   server.close();
