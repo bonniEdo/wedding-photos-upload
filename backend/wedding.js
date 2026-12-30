@@ -9,6 +9,7 @@ const publicEntry=require('./public-entry');
 process.chdir(__dirname);
 const local=process.argv.includes('--local');
 const children=new Set();
+const shutdownSignal=new AbortController();
 let gateway,server,stopping=false;
 const env=process.env;
 const python=path.join(__dirname,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
@@ -16,6 +17,7 @@ const python=path.join(__dirname,'.venv',process.platform==='win32'?'Scripts/pyt
 async function stop(error){
   if(stopping)return;
   stopping=true;
+  shutdownSignal.abort();
   if(error)console.error('啟動或執行失敗：',error.message);
   const closed=[];
   for(const s of [gateway,server])if(s?.listening){
@@ -42,7 +44,7 @@ function run(bin,args,service=false,pipe=false){
   }
   const child=spawn(bin,args,{env:childEnv,stdio:pipe?['ignore','pipe','pipe']:'inherit',windowsHide:true});
   children.add(child);
-  child.once('error',()=>stop(new Error('無法啟動 '+path.basename(bin)+'，請確認已安裝並加入 PATH')));
+  if(bin!=='cloudflared')child.once('error',()=>stop(new Error('無法啟動 '+path.basename(bin)+'，請確認已安裝並加入 PATH')));
   child.once('close',code=>{
     children.delete(child);
     if(service&&!stopping)stop(new Error(path.basename(bin)+' 已停止 ('+code+')'));
@@ -62,23 +64,6 @@ async function health(url){
     await delay(500);
   }
   throw new Error('服務未就緒 '+url);
-}
-async function tunnel(port){
-  const child=run('cloudflared',['tunnel','--no-autoupdate','--url','http://127.0.0.1:'+port],true,true);
-  return new Promise((resolve,reject)=>{
-    let output='';
-    const timer=setTimeout(()=>reject(new Error('未取得 Quick Tunnel 網址，請檢查網路和 cloudflared 設定')),60000);
-    function parse(chunk){
-      output=(output+chunk).slice(-8192);
-      const url=output.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com(?=\s|\||\/)/i)?.[0];
-      if(url && output.includes('Registered tunnel connection')){
-        clearTimeout(timer);
-        resolve(url);
-      }
-    }
-    child.stdout.on('data',parse);
-    child.stderr.on('data',parse);
-  });
 }
 async function start(){
   if(Number(process.versions.node.split('.')[0])<22)throw new Error('需要 Node.js 22 以上');
@@ -103,7 +88,6 @@ async function start(){
     catch{throw new Error('無法使用本機 Port '+number+'，請先停止 pnpm dev 或其他使用中的服務');}
     await new Promise(resolve=>probe.close(resolve));
   }
-  if(!local)await prepare('cloudflared',['--version']);
   console.log('檢查 Python 環境與人臉模型…');
   await prepare('uv',['sync','--locked']);
   await prepare(python,['face-service/download_models.py']);
@@ -128,13 +112,28 @@ async function start(){
   if(local)return console.log('僅本機測試 '+base+'/photos.html');
   let origin;
   const instance=require('node:crypto').randomUUID();
-  gateway=http.createServer({requestTimeout:180000,headersTimeout:15000},publicEntry(api.app,()=>origin,instance));
-  gateway.listen(0,'127.0.0.1');
-  await once(gateway,'listening');
-  origin=await tunnel(gateway.address().port);
-  await require('./tunnel-ready')(origin,instance);
-  env.PUBLIC_UPLOAD_URL=origin+'/photos.html';
-  console.log(await require('qrcode').toString(env.PUBLIC_UPLOAD_URL,{type:'terminal',small:true}));
-  console.log('賓客測試網址 '+env.PUBLIC_UPLOAD_URL+'\n請私下分享邀請碼。按 Ctrl+C 關閉，重啟後網址會改變。');
+  try{
+    gateway=http.createServer({requestTimeout:180000,headersTimeout:15000},publicEntry(api.app,()=>origin,instance));
+    gateway.listen(0,'127.0.0.1');
+    await once(gateway,'listening');
+    const target='http://127.0.0.1:'+gateway.address().port;
+    await require('./quick-tunnel').supervise({
+      instance,signal:shutdownSignal.signal,
+      launch:()=>run('cloudflared',['tunnel','--no-autoupdate','--url',target],false,true),
+      setOrigin(url){origin=url;env.PUBLIC_UPLOAD_URL='';},
+      async publish(url){
+        env.PUBLIC_UPLOAD_URL=url+'/photos.html';
+        console.log(await require('qrcode').toString(env.PUBLIC_UPLOAD_URL,{type:'terminal',small:true}));
+        console.log('賓客測試網址 '+env.PUBLIC_UPLOAD_URL+'\n請私下分享邀請碼。按 Ctrl+C 關閉，重啟後網址會改變。');
+      }
+    });
+  }catch(error){
+    if(!stopping)console.warn('無法建立公開入口',error.message);
+  }finally{
+    origin=null;
+    env.PUBLIC_UPLOAD_URL='';
+    if(gateway?.listening)gateway.close();
+    if(!stopping)console.log('已切換為僅本機使用 '+base+'/photos.html，按 Ctrl+C 後重新啟動可再試。');
+  }
 }
 start().catch(stop);

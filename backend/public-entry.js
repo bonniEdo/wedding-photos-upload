@@ -14,6 +14,7 @@ function publicEntry(app,getOrigin,instance){
     const reject=status=>{res.writeHead(status,{'Cache-Control':'no-store'});res.end();};
     if(!origin || 'https://'+req.headers.host!==origin ||
        req.headers['x-forwarded-proto']!=='https')return reject(403);
+    if(instance && !process.env.PUBLIC_UPLOAD_URL && route.startsWith('/api/wall'))return reject(503);
     if(req.headers.origin && req.headers.origin!==origin)return reject(403);
     if(req.method==='POST'){
       if(!writes.has(route)||req.headers.origin!==origin)return reject(403);

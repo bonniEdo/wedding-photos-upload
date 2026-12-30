@@ -8,7 +8,8 @@ module.exports = function wall(app,{jobs,data,atomicJSON}) {
   const approved = new Set(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : []);
   const ready = id => jobs.has(id) && fs.existsSync(path.join(data,'previews',id+'.jpg'));
   const published = () => [...approved].filter(id=>jobs.has(id));
-  app.get('/api/wall',(req,res)=>res.json({ids:published(),publicUploadConfigured:!!process.env.PUBLIC_UPLOAD_URL}));
+  app.get('/api/wall',(req,res)=>res.json({ids:published(),publicUploadConfigured:!!process.env.PUBLIC_UPLOAD_URL,
+    qrVersion:process.env.PUBLIC_UPLOAD_URL?require('node:crypto').createHash('sha256').update(process.env.PUBLIC_UPLOAD_URL).digest('hex').slice(0,16):null}));
   // Only the protected admin router can mutate the projection list.
   app.get('/api/admin/wall',(req,res)=>{
     const offset = Math.max(0,parseInt(req.query.offset,10)||0);

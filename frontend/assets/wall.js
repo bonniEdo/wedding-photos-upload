@@ -37,9 +37,14 @@
       if(!response.ok) throw new Error();
       const data=await response.json();
       if(local&&!data.publicUploadConfigured){
+        qr.hidden=true;
+        qr.removeAttribute('src');
         caption.textContent='本機預覽 · 點此上傳';
-      } else if(!qr.hasAttribute('src')){
-        qr.src=WeddingAPI.url('/api/wall/qr?url='+encodeURIComponent(upload.href));
+      } else if(!qr.hasAttribute('src')||qr.dataset.version!==(data.qrVersion||'')){
+        qr.hidden=true;
+        caption.textContent='掃碼分享你的視角';
+        qr.dataset.version=data.qrVersion||'';
+        qr.src=WeddingAPI.url('/api/wall/qr?url='+encodeURIComponent(upload.href)+'&v='+qr.dataset.version);
       }
       if(!slides.hasChildNodes()||ids.join()!==data.ids.join()){
         ids=data.ids;start=0;render();
