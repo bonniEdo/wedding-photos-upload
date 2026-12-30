@@ -23,8 +23,8 @@ main {overflow:clip}
   --curve:100% 45% at 48% 134.25%;
   background:
     radial-gradient(ellipse var(--curve),
-      transparent 97%,#ffc16c38 99.4%,#ffe2a9ce 100%,
-      #ffc16c59 100.55%,#fbb55a20 102%,transparent 106%),
+      transparent 97%,#efce9e24 99.25%,#ffe7c282 100%,
+      #f4d4a631 100.75%,#efce9e10 102%,transparent 106%),
     var(--earth);
   background-position:center;
   background-size:100% 100%;
@@ -37,6 +37,10 @@ main {overflow:clip}
 #stage.focused::before,#stage.listing::before {opacity:.24}
 .mast {min-height:calc(22svh - 18px)}
 @media(min-width:901px){
+  #stage::before {
+    transform-origin:50% 89.25%;
+    transform:translate(-49.4%,-49.6%) scaleY(1.65);
+  }
   #stage {height:calc(61svh - 40px)}
   .mast {min-height:calc(22svh - 42px)}
   #stage:not([hidden]) ~ .vow {padding-top:10svh}
