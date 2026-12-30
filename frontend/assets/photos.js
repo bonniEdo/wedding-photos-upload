@@ -33,8 +33,14 @@ function setProgress(percent, label=''){
 
 function splitIntoBatches(files, size){
   const batches = [];
-  for(let i=0;i<files.length;i+=size){
-    batches.push(files.slice(i,i+size));
+  let bytes=0;
+  for(const file of files){
+    if(!batches.length || batches.at(-1).length>=size || bytes+file.size>90*1024*1024){
+      batches.push([]);
+      bytes=0;
+    }
+    batches.at(-1).push(file);
+    bytes+=file.size;
   }
   return batches;
 }

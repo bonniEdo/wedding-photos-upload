@@ -11,7 +11,19 @@ const { google } = require('googleapis');
 const { authenticate } = require('@google-cloud/local-auth');
 require('dotenv').config({path:path.join(__dirname,'.env')});
 
+const validBatch=require('./upload-check');
+const production=process.env.NODE_ENV==='production';
 const app = express();
+app.disable('x-powered-by');
+app.use((req,res,next)=>{
+  res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'});
+  if(production && !req.weddingPublic){
+    const hosts=['localhost:'+PORT,'127.0.0.1:'+PORT];
+    if(!hosts.includes(req.get('host')) || (req.get('origin') && req.get('origin')!=='http://'+req.get('host')))
+      return res.sendStatus(403);
+  }
+  next();
+});
 app.set('trust proxy','loopback');
 const PORT = process.env.PORT || 3001;
 
@@ -168,13 +180,14 @@ const backfillOriginals=require('./backfill-originals')({data:DATA,getDrive:()=>
   maxBytes:Number(process.env.FACE_BACKFILL_MAX_BYTES||100*1024*1024),isUploadBusy:()=>activeUploads>0});
 const upload = multer({
   dest:path.join(os.tmpdir(),'wedding-photo-upload'),
-  limits:{fileSize:MAX_FILE_SIZE,files:MAX_FILES_PER_REQUEST},
+  limits:{fileSize:MAX_FILE_SIZE,files:MAX_FILES_PER_REQUEST,fields:0,parts:6},
   fileFilter:(req,file,cb)=>{
     if (['image/jpeg','image/png','image/webp','image/heic','image/heif'].includes(file.mimetype)) cb(null,true);
     else cb(new Error('不支援的圖片格式，請選 JPG、PNG、WebP 或 HEIC'));
   }
 });
 app.use(cors({credentials:true,origin:(origin,cb)=>{
+  if(production)return cb(null,false);
   const allowed=['http://localhost:'+PORT,'http://localhost:5173','http://127.0.0.1:5173',process.env.GITHUB_PAGES_ORIGIN,...(process.env.FRONTEND_ORIGINS||'').split(',')].map(s=>s?.trim()).filter(Boolean);
   cb(null,!origin||allowed.includes(origin));
 }}));
@@ -253,6 +266,7 @@ app.post('/api/photos/upload',admission,upload.array('photos',MAX_FILES_PER_REQU
   const files=req.files||[];const accepted=[];
   try {
     if(!files.length) return res.status(400).json({ok:false,message:'沒有收到照片'});
+    if(!await validBatch(res,files,DATA))return;
     const key=req.get('X-Upload-Key') || crypto.randomUUID();
     if(!/^[a-zA-Z0-9_-]{16,100}$/.test(key))return res.status(400).json({ok:false,message:'上傳識別碼格式錯誤'});
     for (const [index,file] of files.entries()) accepted.push(await persistPhoto(file,null,key+':'+index));
@@ -294,7 +308,7 @@ function scheduleBackups() {
     if(job.driveStatus==='pending' && job.retryAt<=Date.now()) backup(job).catch(console.error);
   }
 }
-const queryUpload=multer({dest:path.join(os.tmpdir(),'wedding-selfie'),limits:{files:1,fileSize:MAX_FILE_SIZE}});
+const queryUpload=multer({dest:path.join(os.tmpdir(),'wedding-selfie'),limits:{files:1,fileSize:MAX_FILE_SIZE,fields:0,parts:2}});
 let searches=0;
 function searchAdmission(req,res,next) {
   if(searches>=4){res.set('Retry-After','3');return res.status(429).json({ok:false,message:'搜尋人數較多，請稍後再試'});}
@@ -308,9 +322,11 @@ app.post('/api/face/find',searchAdmission,queryUpload.single('file'),async(req,r
   res.once('close',onClose);
   try {
     if(!req.file) return res.status(400).json({ok:false,message:'請選擇自拍照'});
+    if(!await validBatch(res,[req.file],DATA))return;
     const form=new FormData();
     form.append('file',new Blob([await fsp.readFile(req.file.path)],{type:req.file.mimetype}),req.file.originalname);
     const upstream=await fetch(FACE_URL+'/find',{method:'POST',body:form,signal:AbortSignal.any([AbortSignal.timeout(120000),disconnected.signal])});
+    if(production && upstream.status>=500)return res.status(503).json({message:'搜尋服務忙碌中，請稍候再試'});
     res.status(upstream.status).type('json').send(await upstream.text());
   } catch(e) {if(!res.destroyed)res.status(503).json({ok:false,message:'分析服務暫時無法使用，請稍後再試'});}
   finally {res.off('close',onClose);if(req.file) await fsp.unlink(req.file.path).catch(()=>{});}
@@ -318,6 +334,7 @@ app.post('/api/face/find',searchAdmission,queryUpload.single('file'),async(req,r
 async function proxy(req,res,route) {
   try {
     const upstream=await fetch(FACE_URL+route,{signal:AbortSignal.timeout(30000)});
+    if(production && upstream.status>=500)return res.status(503).json({message:'分析服務忙碌中，請稍候再試'});
     res.status(upstream.status).type(upstream.headers.get('content-type')||'application/json');
 
     const {Readable}=require('stream');Readable.fromWeb(upstream.body).pipe(res);
@@ -382,9 +399,15 @@ async function cleanupOriginals(client=drive){
 app.use(async(err,req,res,next)=>{
   await Promise.allSettled((req.files||[req.file].filter(Boolean)).map(f=>fsp.unlink(f.path)));
   if(res.headersSent) return next(err);
-  res.status(400).json({ok:false,message:err instanceof multer.MulterError?'每批最多 5 張、每張最多 25 MB':err.message});
+  res.status(400).json({ok:false,message:err instanceof multer.MulterError?'每批最多 5 張、每張最多 25 MB':production?'請確認檔案與請求格式':err.message});
 });
 async function main() {
+  if(production){
+    const {GUEST_CODE='',ADMIN_PASSWORD='',ADMIN_COOKIE_SECURE}=process.env;
+    if(GUEST_CODE.trim().length<8 || ADMIN_PASSWORD.trim().length<12 || ADMIN_PASSWORD===GUEST_CODE ||
+       ADMIN_COOKIE_SECURE!=='true' || !Number.isInteger(MAX_ACTIVE) || MAX_ACTIVE<1 || MAX_ACTIVE>8)
+      throw new Error('請確認 GUEST_CODE、ADMIN_PASSWORD、ADMIN_COOKIE_SECURE=true 及 MAX_ACTIVE_UPLOADS (1–8)');
+  }
   if(Number(process.versions.node.split('.')[0])<22)throw new Error('Please use Node.js 22 or newer');
   for(const d of ['jobs','originals','thumbs','previews'])await fsp.mkdir(path.join(DATA,d),{recursive:true});
   for(const name of await fsp.readdir(path.join(DATA,'jobs'))) {
@@ -397,13 +420,22 @@ async function main() {
   }
   await driveSync.init();
   // Local uploads and face albums remain usable even while Google OAuth starts.
-  const server=app.listen(PORT,()=>console.log(`💛 上傳 http://localhost:${PORT}/photos.html\n🔎 人物相簿 http://localhost:${PORT}/people.html\n🛠 整理人物 http://localhost:${PORT}/admin-people.html`));
+  const server=app.listen(PORT,'127.0.0.1',()=>console.log(`💛 上傳 http://localhost:${PORT}/photos.html\n🔎 人物相簿 http://localhost:${PORT}/people.html\n🛠 整理人物 http://localhost:${PORT}/admin-people.html`));
+  await require('node:events').once(server,'listening');
   server.requestTimeout=15*60*1000;
-  if(DRIVE_ENABLED) authorize().then(auth=>{
-    drive=google.drive({version:'v3',auth});driveConnectionState='ready';driveConnectionError=null;driveSync.start();scheduleBackups();
+  if(DRIVE_ENABLED) authorize().then(async auth=>{
+    const client=google.drive({version:'v3',auth});
+    if(production){
+      const folder=await client.files.get({fileId:FOLDER_ID,fields:'mimeType,trashed,capabilities(canAddChildren)',supportsAllDrives:true},{timeout:15000});
+      if(folder.data.trashed || folder.data.mimeType!=='application/vnd.google-apps.folder' || !folder.data.capabilities?.canAddChildren)
+        throw new Error('Google Drive 目的地不是可寫入的資料夾');
+    }
+    drive=client;
+    driveConnectionState='ready';driveConnectionError=null;driveSync.start();scheduleBackups();
     setInterval(scheduleBackups,3000).unref();
     setInterval(()=>cleanupOriginals().catch(console.error),30000).unref();
-  }).catch(e=>{driveConnectionState='failed';driveConnectionError=driveErrorMessage(e);console.error('Google 授權失敗，照片已保存在本機。修正授權後重啟即可繼續備份：',e.message);});
+  }).catch(e=>{driveConnectionState='failed';driveConnectionError=driveErrorMessage(e);console.error('Google Drive 連線失敗：',production?driveConnectionError:e.message);});
+  return server;
 }
 if(require.main===module)main().catch(e=>{console.error(e);process.exit(1);});
 module.exports={app,main,persistPhoto,driveSync,cleanupOriginals,streamOriginal,backupPhoto:(id,client)=>backup(jobs.get(id),client)};

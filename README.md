@@ -2,6 +2,35 @@
 
 版本 **4.1.0**。不用 DB；Google Drive 保存原圖，本機保存人物索引、大頭貼與預覽。賓客上傳、攝影師雲端匯入共用人物相簿。前後端分離。
 
+## Walker 快速測試（方案 A）
+
+在同一台電腦跑前端、Node、Python。只有賓客入口透過 Cloudflare Quick Tunnel 暫時對外。先停止 `pnpm dev`，不要同時對同一份資料啟動兩套服務。
+
+1. 安裝 Node.js 22+、pnpm 11.3.0、[uv](https://docs.astral.sh/uv/getting-started/installation/)、Python 3.10+ 和 [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)。macOS 可用 `brew install cloudflared`，Windows 可用 `winget install --id Cloudflare.cloudflared`。安裝後重開終端機，在專案根目錄執行 `pnpm install`。
+2. 編輯 `backend/.env`，若不存在可直接建立。保留現有設定，私下產生兩組不同的隨機密碼，`GUEST_CODE` 至少 8 字元，`ADMIN_PASSWORD` 至少 12 字元。不要提交這個檔案。確認 `frontend/config.js` 的 `API_BASE` 為空字串。
+3. 第一次建議使用隔離的測試資料。下方前兩欄須自行填入。測完移除臨時的 `DATA_DIR` 並恢復原本的 Drive 設定，測試照不會自動移到正式相簿。
+
+```dotenv
+GUEST_CODE=
+ADMIN_PASSWORD=
+DRIVE_ENABLED=false
+DATA_DIR=./data/test-event
+```
+
+4. 先跑 `pnpm wedding:local`，使用 <http://127.0.0.1:3001/photos.html> 測試，按 Ctrl+C 停止。若修改過 PORT 請使用對應的值。此模式不需 cloudflared。
+5. 要讓朋友測試時，Windows 雙擊 `start-wedding.bat`，macOS 雙擊 `start-wedding.command`，或在根目錄執行 `pnpm wedding`。若雙擊找不到 Node，請從已能執行 Node 的終端機啟動。首次會安裝 Python 依賴及下載人臉模型。
+6. 等待終端機顯示測試網址和 QR Code。用手機行動網路掃碼，確認輸入邀請碼後能上傳、看星系、找自己和下載。邀請碼另外私下分享。管理頁只在這台電腦開 <http://127.0.0.1:3001/admin-people.html>。終端機保持開啟，按 Ctrl+C 停止服務。
+7. 要測試備份，設定 `DRIVE_ENABLED=true`、有效資料夾 ID 和 OAuth 憑證。啟動器會等候授權並確認目的地寫入權限。請用一張測試照確認管理頁備份成功，再到 Drive 確認檔案與分享權限。Drive 原有相片同步可能匯入舊照片，測試時可設 `DRIVE_SYNC_ENABLED=false`。
+
+Quick Tunnel 網址每次重啟會更換，請勿印成正式 QR Code。若 cloudflared 已有設定檔，請先確認它支援 Quick Tunnel。不要把開發伺服器、管理埠或 5001 直接接到公開網路。公開網址會讓所有持有邀請碼的人瀏覽目前資料目錄裡的賓客相簿及下載原圖。
+
+### 方案 A 的保護與限制
+
+- 啟動時強制 production、安全 Cookie、同源 API、僅綁定 127.0.0.1。Tunnel 使用獨立的臨時埠，只放行賓客頁、指定資源及賓客 API。後台、健康資訊、邀請函管理與內部 API 留在本機。正式模式的 Cookie 請使用 HTTPS 或本機回環網址。
+- 同 IP 登入每分鐘上限 300 次，失敗 20 次暫停至該分鐘視窗結束。登入後按工作階段每分鐘最多 600 次賓客資料請求、20 批上傳、10 次自拍搜尋。共用邀請碼無法辨識個人，限流不能取代上游流量防護。
+- 每批最多 5 張、每張最多 25 MiB。前端按 90 MiB 分批。正式模式會在存檔前用獨立 Python 程序解碼與驗證格式，限制單邊 20,000 像素、總像素取 FACE_MAX_PIXELS 與 6,000 萬的較小值。最多同時檢查 2 批，資料磁碟需預留 2 GiB。原圖仍可能包含 EXIF 定位。
+- 已有本機環境後可執行 `node backend/tests/public-entry.mjs` 做離線入口測試。這不會建立真實 Tunnel。
+
 ## 一個指令啟動開發環境
 
 需要 Node 22+、pnpm 11.3.0、[uv](https://docs.astral.sh/uv/getting-started/installation/) 與 Python 3.10+。在專案根目錄執行：
@@ -297,7 +326,7 @@ backend/.venv/bin/python backend/face-service/backfill_run.py run --data backend
 
 同來源登入同時使用 HttpOnly / SameSite=Strict Cookie，有效 8 小時；登出或 Node 重啟使該登入失效。正式部署使用 HTTPS，並將 `ADMIN_COOKIE_SECURE=true`。Python 管理 API 需要內部驗證，5001 僅在本機，不公開。
 
-賓客照片和大頭貼仍按原需求公開給持有網站網址的賓客。管理權限是密碼驗證，不是綁定個人帳號。
+方案 A 的照片和大頭貼僅供使用邀請碼登入的賓客存取。管理權限是密碼驗證，不是綁定個人帳號。
 
 ## 驗證與限制
 
