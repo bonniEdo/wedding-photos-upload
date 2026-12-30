@@ -127,10 +127,12 @@ async function start(){
   console.log('本機管理 '+base+'/admin-people.html');
   if(local)return console.log('僅本機測試 '+base+'/photos.html');
   let origin;
-  gateway=http.createServer({requestTimeout:180000,headersTimeout:15000},publicEntry(api.app,()=>origin));
+  const instance=require('node:crypto').randomUUID();
+  gateway=http.createServer({requestTimeout:180000,headersTimeout:15000},publicEntry(api.app,()=>origin,instance));
   gateway.listen(0,'127.0.0.1');
   await once(gateway,'listening');
   origin=await tunnel(gateway.address().port);
+  await require('./tunnel-ready')(origin,instance);
   env.PUBLIC_UPLOAD_URL=origin+'/photos.html';
   console.log(await require('qrcode').toString(env.PUBLIC_UPLOAD_URL,{type:'terminal',small:true}));
   console.log('賓客測試網址 '+env.PUBLIC_UPLOAD_URL+'\n請私下分享邀請碼。按 Ctrl+C 關閉，重啟後網址會改變。');

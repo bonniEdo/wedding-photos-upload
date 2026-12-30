@@ -22,6 +22,8 @@ DATA_DIR=./data/test-event
 6. 等待終端機顯示測試網址和 QR Code。用手機行動網路掃碼，確認輸入邀請碼後能上傳、看星系、找自己和下載。邀請碼另外私下分享。管理頁只在這台電腦開 <http://127.0.0.1:3001/admin-people.html>。終端機保持開啟，按 Ctrl+C 停止服務。
 7. 要測試備份，設定 `DRIVE_ENABLED=true`、有效資料夾 ID 和 OAuth 憑證。啟動器會等候授權並確認目的地寫入權限。請用一張測試照確認管理頁備份成功，再到 Drive 確認檔案與分享權限。Drive 原有相片同步可能匯入舊照片，測試時可設 `DRIVE_SYNC_ENABLED=false`。
 
+啟動器會先透過公開網址確認上傳頁連回本次服務，成功才顯示 QR Code。若看到 DNS_PROBE_FINISHED_NXDOMAIN，先核對當次網址，保持啟動視窗開啟，再用手機行動網路交叉測試。若只有 Wi-Fi 失敗，請檢查該網路的 DNS 或網域過濾設定。
+
 Quick Tunnel 網址每次重啟會更換，請勿印成正式 QR Code。若 cloudflared 已有設定檔，請先確認它支援 Quick Tunnel。不要把開發伺服器、管理埠或 5001 直接接到公開網路。公開網址會讓所有持有邀請碼的人瀏覽目前資料目錄裡的賓客相簿及下載原圖。
 
 ### 方案 A 的保護與限制

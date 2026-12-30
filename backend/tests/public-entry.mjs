@@ -15,7 +15,7 @@ const require=createRequire(import.meta.url);
 const {app}=require('../server');
 const entry=require('../public-entry');
 const origin='https://wedding.example';
-const server=http.createServer(entry(app,()=>origin));
+const server=http.createServer(entry(app,()=>origin,'test-instance'));
 server.listen(0,'127.0.0.1');
 await once(server,'listening');
 const headers={host:'wedding.example',origin,'cf-connecting-ip':'192.0.2.1','x-forwarded-proto':'https'};
@@ -41,6 +41,7 @@ try{
   for(const dir of ['jobs','originals'])await mkdir(join(data,dir));
   const page=await send('/photos.html');
   assert.equal(page.statusCode,200);
+  assert.equal(page.headers['x-wedding-instance'],'test-instance');
   assert.equal(page.headers['x-content-type-options'],'nosniff');
   assert.equal((await send('/api/config')).statusCode,401);
   assert.equal((await send('/photos.html',null,{'x-forwarded-proto':'http'})).statusCode,403);
@@ -68,3 +69,16 @@ try{
   server.close();
   await rm(data,{recursive:true,force:true});
 }
+
+const waitForTunnel=require('../tunnel-ready');
+let calls=0;
+const request=async()=>{
+  if(++calls===1)throw new Error('lookup',{cause:{code:'ENOTFOUND'}});
+  if(calls===2)return new Response(null,{status:503});
+  return new Response(null,{headers:{'x-wedding-instance':calls===3?'old':'current'}});
+};
+await waitForTunnel(origin,'current',{request,sleep:async()=>{},attempts:4});
+assert.equal(calls,4);
+calls=0;
+await assert.rejects(waitForTunnel(origin,'current',{request,attempts:1}),/DNS/);
+console.log('PASS delayed DNS, HTTP retry, instance check and persistent DNS failure');

@@ -7,7 +7,7 @@ const pages=/^\/(?:|(?:people|photos|wall|selfie)\.html|config\.js|assets\/(?!ad
 const reads=/^\/api\/(?:config|wall(?:\/qr)?|photos\/(?:status|[\w-]+\/(?:original|image))|face\/(?:people(?:\/[\w-]+\/(?:portrait|photos))?|thumbs\/[\w-]+\.jpg))$/;
 const writes=new Set(['/api/guest/login','/api/guest/logout','/api/photos/upload','/api/face/find']);
 
-function publicEntry(app,getOrigin){
+function publicEntry(app,getOrigin,instance){
   return (req,res)=>{
     const origin=getOrigin();
     const route=req.url.split('?')[0];
@@ -23,6 +23,7 @@ function publicEntry(app,getOrigin){
     req.headers['x-forwarded-for']=ip;
     delete req.headers['x-forwarded-host'];
     req.weddingPublic=true;
+    if(instance && route==='/photos.html')res.setHeader('X-Wedding-Instance',instance);
     res.setHeader('Strict-Transport-Security','max-age=86400');
     res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     res.setHeader('Permissions-Policy','camera=(self), microphone=(), geolocation=()');
