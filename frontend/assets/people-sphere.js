@@ -136,7 +136,7 @@ function idleTick(now){
 }
 function paint(){
   if(!orbit)return;
-  map.style.transform='scale('+scale+')';
+  if(!sky.inert)map.style.transform='scale('+scale+')';
   const horizontal=axes[0].map((x,i)=>disk.x*x+disk.side*axes[2][i]);
   const vertical=axes[0].map((x,i)=>disk.y*x+disk.rise*axes[2][i]+.25*axes[1][i]);
   drawDust(horizontal,vertical);

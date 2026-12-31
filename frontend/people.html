@@ -21,7 +21,7 @@
   <script defer src="assets/galaxy-layout.js"></script>
   <script defer src="assets/galaxy-dust.js"></script>
   <script defer src="assets/people-sphere.js"></script>
-  <script defer src="assets/people-relay.js"></script>
+  <script defer src="assets/people-camera.js"></script>
   <script defer src="assets/people.js"></script>
   <script defer src="assets/selfie.js"></script>
 </head>
@@ -52,20 +52,13 @@
       <i><img hidden alt=""></i><i><img hidden alt=""></i><img id="coupleImage" draggable="false" hidden alt="新人合照">
     </div>
     <div id="detail" hidden>
-      <svg id="rays" aria-hidden="true">
-        <defs>
-          <linearGradient id="orbitLight" x1="0" y1="0" x2="0" y2="1">
-            <stop stop-color="#adceff" stop-opacity=".22"/>
-            <stop offset=".5" stop-color="#ffb1a4" stop-opacity=".53"/>
-            <stop offset="1" stop-color="#ffe1aa" stop-opacity=".87"/>
-          </linearGradient>
-        </defs>
-        <ellipse id="track"/><path id="halfTrack"/>
-        <g id="orbitDust"></g><path id="trail"/>
-      </svg>
+      <div id="journey">
+        <svg id="rays" aria-hidden="true"></svg>
+        <div id="friends"></div>
+        <div id="primary"><img id="portrait" alt="選取的人物"><p id="memory"></p><button class="gold" id="openAlbum">查看合照 ↗</button></div>
+      </div>
       <button class="close" id="closeFocus" aria-label="返回星空">← 返回星空</button>
-      <div id="primary"><img id="portrait" alt="選取的人物"><p id="memory"></p><button class="gold" id="openAlbum">查看合照 ↗</button></div>
-      <div id="friends"></div>
+      <div id="companionBar" hidden><span>合照夥伴</span><div id="companions"></div></div>
       <button class="close" id="previousGuest" hidden>← 上一位</button>
     </div>
     <div id="listPanel" hidden><h2>人物列表</h2><div id="people"></div></div>
