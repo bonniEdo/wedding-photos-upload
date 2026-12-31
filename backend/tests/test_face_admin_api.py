@@ -1,3 +1,6 @@
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 import copy
 import importlib.util
 import json
@@ -43,6 +46,34 @@ class AdminAPITests(unittest.TestCase):
         add_photo(self.app.state,self.photo_id,'a',[f([1,0],'a.jpg'),f([0,1],'b.jpg')])
         self.ids=list(self.app.state['people']); self.fids=list(face_map(self.app.state))
         atomic_json(self.app.STATE_PATH,self.app.state)
+
+    def test_hidden_photo_filters_guest_views_without_changing_index(self):
+        app = self.app
+        second = 'b'*64
+        add_photo(app.state, second, 'second', [{'embedding':[1,0], 'thumbnail':'other.jpg',
+                  'bbox':[10,10,20,20], 'quality':10}])
+        original = copy.deepcopy(app.state)
+        file = self.root/'hidden-photos.json'
+        self.addCleanup(file.unlink, missing_ok=True)
+        atomic_json(file, [self.photo_id])
+        self.assertEqual(app.people()['people'], [{'id':self.ids[0], 'count':1,
+                         'thumbnail':'/api/face/thumbs/other.jpg'}])
+        self.assertEqual(app.people()['connections'], [])
+        self.assertEqual([p['id'] for p in app.album(self.ids[0])['photos']], [second])
+        self.assertEqual(len(app.admin_album(self.ids[0])['photos']), 2)
+        with self.assertRaises(HTTPException):
+            app.portrait(self.ids[1])
+        (self.root/'thumbs'/'a.jpg').write_bytes(b'thumb')
+        with self.assertRaises(HTTPException):
+            app.thumbnail('a.jpg')
+        query = SimpleNamespace(faces=[{'embedding':[1,0]}], metadata={})
+        for mode in ('vectorized', 'legacy'):
+            with patch.object(app, 'SEARCH_MODE', mode), patch.object(app, 'analyze', return_value=query):
+                result = asyncio.run(app.find(AsyncMock(read=AsyncMock(return_value=b'example')), .5))
+                self.assertEqual([m['id'] for m in result['matches']], [second])
+        atomic_json(file, [])
+        self.assertEqual(app.people(), app.constellation(original))
+        self.assertEqual(app.state, original)
 
     def test_portrait_only_serves_representative_face_or_fallback(self):
         face = self.app.state['photos'][self.photo_id]['faces'][0]

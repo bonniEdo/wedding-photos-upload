@@ -6,6 +6,7 @@ from face_state import advance, face_id, face_map, revision
 def protected_people(state, lookup):
     frozen = {pid for pid, person in state['people'].items()
               if person.get('thumbnail_locked') or person.get('manually_merged') or not person['photo_ids']}
+    frozen.update(state.get('hidden_people', []))
     frozen.update(state.get('aliases', {}).values())
     for op in state.get('admin_history', []):
         frozen.update(op.get('affected_ids', []))

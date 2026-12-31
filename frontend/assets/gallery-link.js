@@ -29,7 +29,6 @@
   dialog.innerHTML=`<form>
     <small>OUR WEDDING · GUEST ACCESS</small>
     <h2>歡迎來到婚禮相簿</h2>
-    <p>上傳的照片會進行人臉分組，供受邀賓客瀏覽與下載。若要移除照片，請聯絡新人。</p>
     <label>婚禮邀請碼<input type="password" required maxlength="128" autocomplete="off"></label>
     <p role="alert"></p><button>進入相簿</button>
   </form>`;
@@ -76,6 +75,7 @@
         };
         footer.append(logout);
       }
+      if(data.hideDriveLink && drive){drive.hidden=true;drive.removeAttribute('href');return;}
       const target=window.WEDDING_CONFIG?.ALL_PHOTOS_URL || data.allPhotosUrl;
       if (!target || !drive) return;
       let url;

@@ -19,3 +19,4 @@ input[type=password],select,dialog { background:var(--bg); color:var(--ink); }
 #groupList { max-height: 50vh; overflow: auto; margin-bottom: 16px; }
 #groupList > div { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 0; border-bottom: 1px solid #ffe0a338; }
 #groupList img { width: 60px; height: 60px; object-fit: cover; border-radius: 50%; box-shadow: 0 0 8px #ffce6855; }
+#wallItems label { display:block; cursor:pointer; overflow-wrap:anywhere; margin-bottom:10px; }

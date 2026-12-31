@@ -13,7 +13,7 @@ function drawGuests(guests){
     button.hidden=true;
     button.className='guest';
     button.setAttribute('aria-label','第 '+(i+1)+' 位賓客，'+person.count+' 張照片');
-    button.onclick=()=>selectGuest(person.id);
+    button.onclick=e=>selectGuest(person.id,e.currentTarget);
     button.textContent=i+1;
     if(person.thumbnail){
       const img=document.createElement('img');

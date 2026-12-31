@@ -1,4 +1,4 @@
-let data={people:[],connections:[]}, graph, signature='', selected=null, page=0;
+let data={people:[],connections:[]}, graph, signature='', selected=null;
 let busy=false, request, download, selfieURL, coupleURL;
 const stage=$('stage'), detail=$('detail'), album=$('results'), list=$('listPanel');
 function reveal(element){
@@ -27,65 +27,62 @@ function tile(person,label){
   button.onclick=()=>selectGuest(person.id);
   return button;
 }
-function path(svg,x,y,u,v,weight){
-  const line=document.createElementNS(svg.namespaceURI,'path');
-  line.style.strokeWidth=Math.min(1.8,.65+Math.log2(weight)*.28);
-  const bend=Math.min(26,Math.hypot(x-u,y-v)*.1);
-  line.setAttribute('d','M'+x+' '+y+' Q'+((x+u)/2+bend)+' '+((y+v)/2-bend)+' '+u+' '+v);
-  svg.append(line);
-}
-function drawFriends(){
-  const guest=graph.byId.get(selected);
-  if(!guest)return;
-  const w=detail.clientWidth,h=detail.clientHeight;
-  const mobile=w<660;
-  const x=w*(mobile?.5:.45),y=h*(mobile?.25:.38);
-  const primary=$('primary');
-  primary.style.left=x+'px'; primary.style.top=y+'px';
-  $('rays').replaceChildren();$('friends').replaceChildren();
-  const group=guest.neighbors.slice(page*3,page*3+3);
-  group.forEach(({guest:other,count},i)=>{
-    const spread=i-(group.length-1)/2;
-    const u=mobile?w*(.5+.31*spread):w*.74;
-    const v=mobile?h*.76:h*(.43+.29*spread);
-    path($('rays'),x,y,u,v,count);
-    const button=tile(other.person,'同框 '+count+' 張');
-    button.style.left=u+'px'; button.style.top=v+'px';
-    $('friends').append(button);
-  });
-  $('more').hidden=guest.neighbors.length<=3;
-  $('more').textContent='更多合照夥伴 '+(page+1)+' / '+Math.ceil(guest.neighbors.length/3)+' →';
-}
-$('more').onclick=()=>{
-  page=(page+1)%Math.ceil(graph.byId.get(selected).neighbors.length/3);
-  drawFriends();
+const relay=createRelay(detail);
+const visits=[];
+$('previousGuest').onclick=()=>{
+  const previous=visits.pop();
+  if(previous)selectStar(previous.id,null,previous.offset);
 };
-function selectGuest(id){
-  const guest=graph.byId.get(id);
-  if(!guest)return;
-  if(!history.state?.guestView)history.pushState({guestView:id},'',location.href);
-  else if(history.state.guestView!==id)history.replaceState({guestView:id},'',location.href);
-  pauseHelix();request?.abort();selected=id;page=0;
+function selectStar(id,source=null,offset=0){
+  const star=graph.byId.get(id);
+  if(!star)return;
+  if(!history.state?.starView)history.pushState({starView:id},'',location.href);
+  else if(history.state.starView!==id)history.replaceState({starView:id},'',location.href);
+  const switching=selected && selected!==id;
+  const start=source?.getBoundingClientRect();
+  if(switching && source)visits.push({id:selected,offset:relay.offset});
+  stop();request?.abort();selected=id;
   list.hidden=true;
-  $('listView').textContent='人物列表';
-  stage.className='focused';helix.inert=true;
-  face($('portrait'),guest.person);
-  $('memory').textContent='一起的回憶 · '+guest.person.count+' 張';
-  reveal(detail);
-  drawFriends();
+  $('listView').textContent='⠿ 人物列表';
+  stage.className='focused';sky.inert=true;
+  face($('portrait'),star.person);
+  $('memory').textContent='一起的回憶 · '+star.person.count+' 張';
+  if(detail.hidden)reveal(detail);
+  relay.show(star,visits.at(-1)?.id,offset);
+  if(switching && !reduced.matches){
+    const portrait=$('portrait');
+    portrait.getAnimations().forEach(a=>a.cancel());
+    const end=portrait.getBoundingClientRect();
+    const from=start ? {transform:'translate('+(start.x-end.x+(start.width-end.width)/2)+'px,'+
+      (start.y-end.y+(start.height-end.height)/2)+'px) scale('+start.width/end.width+')'} :
+      {opacity:0,transform:'scale(.8)'};
+    portrait.animate([from,{transform:'none',opacity:1}],{duration:460,easing:'cubic-bezier(.22,.7,.25,1)'});
+  }
   $('closeFocus').focus({preventScroll:true});
 }
+let renderedData;
 function resize(){
   if(!stage.clientWidth||!stage.clientHeight)return;
-  resizeHelix();
+  // Reuse the live portrait nodes when returning from a detail or album.
+  const changed=renderedData!==data;
+  if(changed){
+    graph=constellation(data.people,data.connections||[],stage.clientWidth,stage.clientHeight);
+    drawStars(graph);
+    renderedData=data;
+  }
   if(selected && !graph.byId.has(selected)) overview();
-  if(selected)drawFriends();
+  if(selected)relay.layout();
+  if(changed || !sky.inert){
+    resizeSky();
+    paint();
+  }
 }
 new ResizeObserver(resize).observe(stage);
 function overview(showList=false){
   request?.abort();download?.abort();
   if(selfieURL) URL.revokeObjectURL(selfieURL);
   selfieURL=null;
+  relay.clear();visits.length=0;
   selected=null;detail.hidden=true;album.hidden=true;stage.hidden=false;
   $('albumFace').removeAttribute('src');$('photos').replaceChildren();
   stage.className=showList?'listing':'';
@@ -93,7 +90,10 @@ function overview(showList=false){
   list.hidden=!showList;
   $('listView').textContent=showList?'返回雙螺旋':'人物列表';
   if(showList)reveal(list);
-  else {pauseHelix();reveal(helix);}
+  else {
+    stop();
+    resumeAt=0;
+  }
   const url=new URL(location.href);
   if(showList)url.searchParams.set('view','list');else url.searchParams.delete('view');
   history.replaceState(showList?{list:true}:null,'',url);
@@ -114,7 +114,10 @@ async function refresh(){
       graph=guestGraph(data.people,data.connections||[]);
       drawGuests(graph.guests);
       resize();
-      if(selected)selectGuest(selected);
+      if(selected){
+        for(let i=visits.length-1;i>=0;i--)if(!graph.byId.has(visits[i].id))visits.splice(i,1);
+        selectStar(selected,null,relay.offset);
+      }
     }
     $('queue').textContent='';
   }catch(e){$('queue').textContent='無法更新賓客名單，請重新整理。'+e.message;}

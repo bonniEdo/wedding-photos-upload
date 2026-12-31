@@ -158,6 +158,8 @@ def merge_people(state, person_ids, target_id=None):
         raise ValueError('人物資料已更新，請重新整理後再選擇')
     target_id = target_id or person_ids[0]
     if target_id not in person_ids: raise ValueError('保留的頭貼必須在選擇的人物中')
+    if set(person_ids).intersection(state.get('hidden_people', [])):
+        raise ValueError('請先還原已隱藏的人物再合併')
     assert_merge_allowed(state, person_ids)
     snapshots = {pid: copy.deepcopy(state['people'][pid]) for pid in person_ids}
     changes = []

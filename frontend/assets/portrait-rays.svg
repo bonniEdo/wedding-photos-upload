@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="gold">
+      <stop stop-color="#d9a85e"/>
+      <stop offset=".48" stop-color="#fff6d4"/>
+      <stop offset=".54" stop-color="#f8d694"/>
+      <stop offset="1" stop-color="#e0ae68"/>
+    </linearGradient>
+    <path id="ray" d="M59 36 Q78 32 80 0 Q82 32 101 36 Z" fill="url(#gold)"/>
+  </defs>
+  <use href="#ray"/>
+  <use href="#ray" transform="rotate(90 80 80)"/>
+  <use href="#ray" transform="rotate(180 80 80)"/>
+  <use href="#ray" transform="rotate(270 80 80)"/>
+</svg>
