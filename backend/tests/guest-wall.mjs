@@ -41,6 +41,28 @@ try {
     assert.deepEqual((await (await call('wall',guest)).json()).ids,expected);
     assert.deepEqual(JSON.parse(await readFile(path.join(data,'wall.json'))),expected);
   }
+  const visibility='admin/photos/visibility';
+  const second=new FormData();
+  second.append('photos',new Blob(['another'],{type:'image/jpeg'}),'second.jpg');
+  const result=await fetch(base+'/api/photos/upload',{method:'POST',headers:guest,body:second});
+  const ids=[id,(await result.json()).files[0].id];
+  assert.equal((await call(visibility,{...guest,...header},{ids,hide:true})).status,401);
+  assert.equal((await call(visibility,admin,{ids:[id,'unknown'],hide:true})).status,400);
+  await call('admin/wall',admin,{id,show:true});
+  assert.equal((await call(visibility,admin,{ids,hide:true})).status,200);
+  assert.deepEqual(JSON.parse(await readFile(path.join(data,'hidden-photos.json'))),ids);
+  assert.equal((await (await call('admin/wall?hidden=true',admin)).json()).total,2);
+  assert.equal((await (await call('admin/wall',admin)).json()).total,0);
+  assert.equal((await (await call('config',guest)).json()).hideDriveLink,true);
+  assert.equal((await call('admin/wall',admin,{id,show:true})).status,400);
+  assert.equal(await (await call('admin/wall/'+id+'/preview',admin)).text(),'preview');
+  assert.equal((await call('admin/wall/'+id+'/preview',{...guest,...header})).status,401);
+  for(const key of ids)for(const kind of ['original','image'])
+    assert.equal((await call('photos/'+key+'/'+kind,guest)).status,404);
+  assert.equal((await call(visibility,admin,{ids,hide:false})).status,200);
+  assert.equal(await (await call('photos/'+id+'/original',guest)).text(),'fixture');
+  assert.equal(await (await call('photos/'+ids[1]+'/original',guest)).text(),'another');
+  assert.deepEqual((await (await call('wall',guest)).json()).ids,[]);
   const qr=await call('wall/qr?url='+encodeURIComponent(base+'/photos.html'),guest);
   assert.equal(qr.headers.get('content-type'),'image/png');
   await call('guest/logout',guest,{});

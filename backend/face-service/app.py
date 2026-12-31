@@ -203,7 +203,41 @@ def people():
     # outside the ingestion lock, including any recent manual corrections.
     with state_lock:
         source = state
-    return constellation(source)
+    return constellation(guest_view(source))
+
+
+def hidden_photos():
+    try:
+        return set(json.loads((DATA/'hidden-photos.json').read_text(encoding='utf8')))
+    except FileNotFoundError:
+        return set()
+
+
+def guest_person(source, pid, hidden):
+    person = source['people'].get(pid)
+    if not person or not hidden:
+        return person
+    ids = [key for key in person['photo_ids'] if key not in hidden]
+    if not ids:
+        return None
+    if len(ids) == len(person['photo_ids']):
+        return person
+    covers = [f['thumbnail'] for key in ids for f in source['photos'][key]['faces']
+              if f.get('person_id') == pid and f.get('thumbnail')]
+    if not covers:
+        return None
+    cover = person['thumbnail'] if person['thumbnail'] in covers else covers[0]
+    return dict(person, photo_ids=ids, thumbnail=cover)
+
+
+def guest_view(source):
+    hidden = hidden_photos()
+    if not hidden:
+        return source
+    people = {pid: person for pid in source['people']
+              if (person := guest_person(source, pid, hidden))}
+    photos = {key: photo for key, photo in source['photos'].items() if key not in hidden}
+    return dict(source, people=people, photos=photos)
 
 
 def public_people(source):
@@ -232,7 +266,7 @@ def constellation(source):
 def portrait(person_id: str):
     """Only expose the crop matching the current album cover."""
     with state_lock:
-        person = state['people'].get(person_id)
+        person = guest_person(state, person_id, hidden_photos())
         if person_id in state.get('hidden_people', []) or not person or not person['photo_ids'] or not person.get('thumbnail'):
             raise HTTPException(404, '找不到人物')
         cover = person['thumbnail']
@@ -257,6 +291,8 @@ def read_album(person_id, allow_hidden):
     with state_lock:
         person_id = resolve_person(state, person_id)
         person = state['people'].get(person_id)
+        if not allow_hidden:
+            person = guest_person(state, person_id, hidden_photos())
         if not person or (not allow_hidden and person_id in state.get('hidden_people', [])):
             raise HTTPException(404, '找不到人物相簿')
         return {'ok': True, 'photos': [{'id': pid, 'name': state['photos'][pid]['name'],
@@ -265,12 +301,20 @@ def read_album(person_id, allow_hidden):
 @app.get('/thumbs/{filename}')
 def thumbnail(filename: str):
     if Path(filename).name != filename or not filename.endswith('.jpg'): raise HTTPException(404)
+    hidden = hidden_photos()
+    if filename.split('_', 1)[0] in hidden or any(
+        face.get('thumbnail') == filename for key in hidden
+        for face in state['photos'].get(key, {}).get('faces', [])
+    ):
+        raise HTTPException(404)
     p = DATA/'thumbs'/filename
     if not p.is_file(): raise HTTPException(404)
     return FileResponse(p, media_type='image/jpeg')
 
 @app.get('/photo/{photo_id}/image')
 def photo_image(photo_id: str):
+    if photo_id in hidden_photos():
+        raise HTTPException(404)
     job = manifest(photo_id)
     preview = DATA/'previews'/f'{photo_id}.jpg'
     if not preview.exists(): raise HTTPException(409, '照片正在分析中')
@@ -302,7 +346,9 @@ async def find(file: UploadFile=File(...), threshold: float=SEARCH_THRESHOLD):
                 matches.append({'id': pid, 'name': p['name'], 'score': round(score,4), 'url': f'/api/photos/{pid}/image'})
         matches.sort(key=lambda p:p['score'], reverse=True)
         return matches
-    return {'ok': True, 'threshold': threshold, 'matches': await asyncio.to_thread(compare),
+    results = await asyncio.to_thread(compare)
+    hidden = hidden_photos()
+    return {'ok': True, 'threshold': threshold, 'matches': [m for m in results if m['id'] not in hidden],
             'searchMode': SEARCH_MODE, 'qualityLimited': not faces[0].get('quality_metrics', {}).get('sample_eligible', True),
             'queryPartial': query.metadata.get('partial', False)}
 

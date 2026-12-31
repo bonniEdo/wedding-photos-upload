@@ -21,8 +21,13 @@
   </div>
 </details>
 <details class="card" id="moderation">
-  <summary>照片牆審核</summary>
-  <p>只有通過審核的照片會投影。撤下不影響賓客相簿。</p>
+  <summary>照片管理與照片牆審核</summary>
+  <p>下架會從賓客相簿、自拍搜尋和照片牆移除照片，保留原圖。還原後須重新核准放映。</p>
+  <div class="actions">
+    <label>照片狀態 <select id="photoState"><option value="visible">已上架</option><option value="hidden">已下架</option></select></label>
+    <label><input type="checkbox" id="selectPage"> 全選本頁</label>
+    <button id="batchVisibility" disabled>批次下架</button>
+  </div>
   <div class="actions"><button id="wallReload">重新整理</button><a href="wall.html" target="_blank" rel="noopener">開啟照片牆 ↗</a></div>
   <p id="reviewStatus" role="status"></p>
   <div id="wallItems"></div>

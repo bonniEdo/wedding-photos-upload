@@ -8,6 +8,7 @@
 - `/api/config`、`/api/face/*`、`/api/photos/*` 及 `/api/wall` 路由需要登入，無邀請碼的本機開發除外。未登入回傳 401 和 guestRequired，需設定邀請碼時回傳 503。自拍每 IP 每分鐘限 30 次。
 - `GET /api/wall` 回傳核准的 ids 和 publicUploadConfigured。`GET /api/wall/qr?url=…` 產生上傳網址 PNG，優先使用 PUBLIC_UPLOAD_URL。
 - 管理員使用 `GET /api/admin/wall?offset=0` 分頁取得 24 筆，`POST /api/admin/wall` 傳送 JSON `{ "id": "照片 ID", "show": true }` 核准，false 撤下。沿用管理員登入及 X-Admin-Request 標頭。
+- 管理員使用 `POST /api/admin/photos/visibility` 傳送 `{"ids":["照片 ID"],"hide":true}` 下架 1–24 張，false 還原。透過 `GET /api/admin/wall?hidden=true` 查看已下架照片。還原後需重新核准放映。
 
 ## 基本約定
 

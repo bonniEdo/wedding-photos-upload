@@ -229,7 +229,12 @@ require('./admin-auth')(app,{guest,password:process.env.ADMIN_PASSWORD||'',
 require('./wall')(app,{jobs,data:DATA,atomicJSON});
 if(process.env.SERVE_FRONTEND!=='false') app.use(express.static(path.join(__dirname,'../frontend')));
 app.get('/',(req,res)=>res.redirect('/photos.html'));
-app.get('/api/config',(req,res)=>res.json({guestSession:!!process.env.GUEST_CODE,allPhotosUrl:process.env.GOOGLE_DRIVE_ALL_PHOTOS_URL || (SOURCE_FOLDER_ID?'https://drive.google.com/drive/folders/'+encodeURIComponent(SOURCE_FOLDER_ID):null)}));
+app.get('/api/config',(req,res)=>{
+  const hideDriveLink=app.locals.hasHiddenPhotos();
+  const folder=SOURCE_FOLDER_ID?'https://drive.google.com/drive/folders/'+encodeURIComponent(SOURCE_FOLDER_ID):null;
+  res.json({guestSession:!!process.env.GUEST_CODE,hideDriveLink,
+    allPhotosUrl:hideDriveLink?null:(process.env.GOOGLE_DRIVE_ALL_PHOTOS_URL||folder)});
+});
 app.get('/api/health',(req,res)=>res.json({ok:true,service:'wedding-photo-people',version:require('./package.json').version,
   driveEnabled:DRIVE_ENABLED,driveConnectionState,driveConnectionError,backupFailed:[...jobs.values()].filter(j=>j.lastError&&j.driveStatus==='pending').length,
   activeUploads,maxActiveUploads:MAX_ACTIVE,
