@@ -47,6 +47,10 @@ function selectStar(id,source=null){
   face($('portrait'),star.person);
   $('memory').textContent='一起的回憶 · '+star.person.count+' 張';
   detail.hidden=false;
+  if(width!==sky.clientWidth||height!==sky.clientHeight){
+    resizeSky();
+    paint();
+  }
   camera.show(star,visits.at(-1),source);
   $('openAlbum').focus({preventScroll:true});
 }
@@ -61,9 +65,10 @@ function resize(){
     renderedData=data;
   }
   if(selected && !graph.byId.has(selected)) overview();
+  const resized=width!==sky.clientWidth||height!==sky.clientHeight;
   resizeSky();
   paint();
-  if(selected&&!changed)camera.layout();
+  if(selected&&!changed&&resized)camera.layout();
 }
 new ResizeObserver(resize).observe(stage);
 function overview(showList=false){

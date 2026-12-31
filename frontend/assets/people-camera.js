@@ -4,7 +4,7 @@ function createCamera(panel){
   const field=$('journey'),primary=$('primary'),friends=$('friends'),rays=$('rays'),more=$('companions');
   const resting=()=> 'scale('+scale+')';
   const motion={duration:800,easing:'cubic-bezier(.45,0,.18,1)'};
-  let active=null,previous=null;
+  let active=null,previous=null,anchor;
   function fly(to,animate,origin){
     const from=getComputedStyle(map).transform;
     for(const layer of [map,field]){
@@ -58,19 +58,21 @@ function createCamera(panel){
     const room=height-(ranked.length>total?100:0);
     const diameter=Math.min(mobile?104:148,room*.31,width*.28);
     const small=mobile?44:56;
-    const x=width/2;
-    const y=mobile&&total ? Math.max(154,room*.56) : room*.43;
-    // Project a temporary constellation around the guest. The sky itself
-    // keeps its original positions so returning restores the same view.
+    // Keep the selected star on its original side as the camera moves in.
+    // Only constrain the framing enough to fit the album action and neighbors.
+    const direction=anchor.x<.5?1:-1;
+    const edge=Math.max(mobile?86:112,width*.21);
+    const inset=Math.min(width*.36,Math.max(edge,width*Math.min(anchor.x,1-anchor.x)));
+    const x=direction===1?inset:width-inset;
+    const y=Math.min(room-diameter/2-90,Math.max(diameter/2+50,room*(.22+.44*anchor.y)));
     function slot(i){
-      if(mobile){
-        const t=i-(total-1)/2;
-        return [x+t*Math.min(120,width*.31),66+Math.abs(t)*22];
-      }
-      const side=i%2?1:-1;
-      const rows=Math.ceil((total-i%2)/2);
-      const t=(Math.floor(i/2)-(rows-1)/2);
-      return [x+side*Math.min(450,width*.34)*(1-.25*Math.abs(t)),room*.47+t*Math.min(135,room*.27)];
+      const outer=!mobile&&i>=3;
+      const rows=outer?total-3:Math.min(total,3);
+      const t=i%3-(rows-1)/2;
+      const span=direction===1?width-x:x;
+      const reach=mobile?span-46:span*(outer ? .86 : total>3 ? .50 : .68);
+      const step=Math.min(144,(room-150)/(rows-1||1));
+      return [x+direction*reach*(1-.08*Math.abs(t)),room*.5+t*step+(outer?12:0)];
     }
     const dx=x-width/2-(px-width/2)*zoom;
     const dy=y-height/2-(py-height/2)*zoom;
@@ -119,6 +121,14 @@ function createCamera(panel){
   }
   function show(star,lastId,source){
     const animate=active?.person.id!==star.person.id;
+    if(animate){
+      const rect=source && panel.contains(source) ? source.getBoundingClientRect() : star.button.getBoundingClientRect();
+      const bounds=panel.getBoundingClientRect();
+      anchor=rect.width ? {
+        x:(rect.left+rect.width/2-bounds.left)/bounds.width,
+        y:(rect.top+rect.height/2-bounds.top)/bounds.height
+      } : {x:star.px/width,y:star.py/height};
+    }
     active=star;previous=lastId;
     $('previousGuest').hidden=!previous;
     layout(animate,source);
