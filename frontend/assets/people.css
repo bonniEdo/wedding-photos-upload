@@ -194,3 +194,20 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
   main:has(#stage.focused:not([hidden])) .mast {display:none}
   #stage.focused {height:clamp(420px,calc(100svh - 104px),605px);min-height:420px}
 }
+/* Two portraits touch along the slope of the infinity orbit. */
+#twins:has(i:first-of-type img:not([hidden])):has(i+i img:not([hidden])) i {
+  left:24.5%;top:45%;
+}
+#twins:has(i:first-of-type img:not([hidden])):has(i+i img:not([hidden])) i+i {
+  left:75.5%;top:55%;
+}
+#twins:has(#joinedPhoto:not([hidden])) i {display:none}
+#twins:has(#joinedPhoto:not([hidden]))::before {
+  content:"";background:linear-gradient(105deg,#ffe1aa,#ffc2b1);padding:1px;
+}
+#joinedPhoto,#twins:has(#joinedPhoto:not([hidden]))::before {
+  position:absolute;box-sizing:content-box;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:119px;aspect-ratio:7/4;
+  mask:radial-gradient(circle closest-side at 28.571% 50%,#000 99%,transparent 100%),
+       radial-gradient(circle closest-side at 71.429% 50%,#000 99%,transparent 100%);
+}

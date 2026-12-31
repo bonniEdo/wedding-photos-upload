@@ -48,7 +48,11 @@ try {
   assert.equal((await call('admin/twins',admin,{slots})).status,200);
   assert.deepEqual((await (await call('admin/twins',admin)).json()).slots,slots);
   assert.deepEqual(await (await call('photos/twins',guest)).json(),{images:[crop,null]});
-  assert.deepEqual(JSON.parse(await readFile(path.join(data,'twins.json'))),slots);
+  assert.deepEqual(JSON.parse(await readFile(path.join(data,'twins.json'))).slots,slots);
+  const joined={slots,shared:slots[0],joined:true};
+  assert.equal((await call('admin/twins',admin,joined)).status,200);
+  assert.deepEqual(await (await call('photos/twins',guest)).json(),{shared:crop});
+  assert.deepEqual(await (await call('admin/twins',admin)).json(),joined);
   const visibility='admin/photos/visibility';
   const second=new FormData();
   second.append('photos',new Blob(['another'],{type:'image/jpeg'}),'second.jpg');

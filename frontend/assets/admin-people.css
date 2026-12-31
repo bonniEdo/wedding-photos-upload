@@ -25,3 +25,9 @@ input[type=password],select,dialog { background:var(--bg); color:var(--ink); }
 #twinSlots canvas {display:block;width:min(100%,220px);height:auto;aspect-ratio:1;border-radius:50%;border:2px solid #ffda94;background:#102851;touch-action:none;cursor:grab}
 #twinSlots section+section canvas {border-color:#ffbcae}
 #twinSlots input[type=range] {width:min(100%,220px)}
+#twinSlots:not(.joined) section:last-child,#twinSlots.joined section:not(:last-child) {display:none}
+#twinSlots.joined canvas {
+  width:min(100%,420px);aspect-ratio:7/4;border:none;border-radius:0;
+  mask:radial-gradient(circle closest-side at 28.571% 50%,#000 99%,transparent 100%),
+       radial-gradient(circle closest-side at 71.429% 50%,#000 99%,transparent 100%);
+}

@@ -213,8 +213,12 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!document.querySelector('dialog[open]'))returnToSky();
 });
 async function loadTwins(){
-  const {images}=await get('/api/photos/twins').catch(()=>({}));
-  if(images?.some(Boolean)){
+  const {images,shared}=await get('/api/photos/twins').catch(()=>({}));
+  if(shared){
+    const photo=$('joinedPhoto');
+    photo.onload=()=>photo.hidden=false;
+    photo.src=shared;
+  }else if(images?.some(Boolean)){
     document.querySelectorAll('#twins i img').forEach((img,i)=>{
       if(!images[i])return;
       img.onload=()=>img.hidden=false;
