@@ -15,6 +15,7 @@ node dev-server.mjs
 - `photos.html`：照片上傳。
 - [電子喜帖](https://bonniedo.github.io/yo-bo-invitation/)（外部網站）。
 - `people.html`：太空背景的蒲公英人物球與人物相簿。`people.html?view=list` 直接開啟人物列表。
+- `people-2.html`：雙螺旋版人物相簿。加上 `?view=list` 可直接開啟人物列表。沿用[後台隱藏與還原人物](../docs/operations.md#隱藏與還原人物)，頁面每 8 秒更新可見賓客。
 - `selfie.html`：自拍選檔、拍照、搜尋與照片結果。
 - `wall.html`：經審核的照片輪播、全螢幕和上傳 QR Code。
 - `admin-people.html`：照片牆審核、管理登入、雲端同步、人物合併／復原。

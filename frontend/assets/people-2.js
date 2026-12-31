@@ -100,16 +100,25 @@ function selectGuest(id,source){
 function resize(){
   if(!stage.clientWidth||!stage.clientHeight)return;
   resizeHelix();
-  if(selected && !graph.byId.has(selected)) overview();
   if(selected)drawFriends();
 }
 new ResizeObserver(resize).observe(stage);
+function clearFocus(){
+  selected=null;
+  detail.hidden=true;
+  $('friends').replaceChildren();
+  delete $('portrait').dataset.id;
+  $('portrait').removeAttribute('src');
+}
 function overview(showList=false){
   request?.abort();download?.abort();
   if(selfieURL) URL.revokeObjectURL(selfieURL);
   selfieURL=null;
-  selected=null;detail.hidden=true;album.hidden=true;stage.hidden=false;
-  $('albumFace').removeAttribute('src');$('photos').replaceChildren();
+  clearFocus();
+  album.hidden=true;stage.hidden=false;
+  delete $('albumFace').dataset.id;
+  $('albumFace').removeAttribute('src');
+  $('photos').replaceChildren();
   helix.querySelector('.focusOrigin')?.classList.remove('focusOrigin');
   helix.style.transform='';
   stage.className=showList?'listing':'';
@@ -124,12 +133,12 @@ function overview(showList=false){
   resize();
 }
 async function refresh(){
-  if(busy||!album.hidden||viewer.open)return;
+  if(busy)return;
   busy=true;
   try{
     const result=await get('/api/face/people');
     const next=JSON.stringify(result);
-    if(next!==signature && album.hidden && !viewer.open){
+    if(next!==signature){
       data=result;signature=next;
       $('personTotal').textContent=data.people.length+' 位賓客';
       $('empty').hidden=!!data.people.length;
@@ -137,8 +146,22 @@ async function refresh(){
       $('people').replaceChildren(...data.people.map(p=>tile(p,p.count+' 張')));
       graph=guestGraph(data.people,data.connections||[]);
       drawGuests(graph.guests);
-      resize();
-      if(selected)selectGuest(selected);
+      // The guest endpoint omits people hidden by an administrator.
+      // Apply removals even while their album or portrait is open.
+      if(selected && !graph.byId.has(selected)){
+        if(viewer.open){
+          viewer.close();
+          preview.removeAttribute('src');
+        }
+        overview(new URLSearchParams(location.search).get('view')==='list');
+      }else{
+        if(selected){
+          const {person,neighbors}=graph.byId.get(selected);
+          page=Math.min(page,Math.max(0,Math.ceil(neighbors.length/3)-1));
+          $('memory').textContent='一起的回憶 · '+person.count+' 張';
+        }
+        resize();
+      }
     }
     $('queue').textContent='';
   }catch(e){$('queue').textContent='無法更新賓客名單，請重新整理。'+e.message;}
@@ -172,6 +195,7 @@ $('openAlbum').onclick=async()=>{
 window.showSelfieAlbum=(items,file,note)=>{
   request?.abort();
   $('finder').close();
+  clearFocus();
   if(selfieURL)URL.revokeObjectURL(selfieURL);
   selfieURL=URL.createObjectURL(file);
   showAlbum(items,null,'依相似度排序，請確認是否為本人。'+note);
@@ -215,6 +239,10 @@ async function saveAll(items){
   }catch(e){if(!controller.signal.aborted)$('resultNote').textContent=e.message;}
   finally{if(download===controller){button.disabled=false;button.textContent='⇩ 全部下載';}}
 }
+const peopleLink=document.querySelector('.gallery-nav a[href="people.html"]');
+peopleLink.href='people-2.html';
+peopleLink.textContent='我們的連結';
+peopleLink.setAttribute('aria-current','page');
 document.querySelector('.gallery-nav a[href="selfie.html"]').addEventListener('click',event=>{
   if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
   event.preventDefault();
@@ -311,5 +339,6 @@ $('coupleFile').onchange=e=>{
 };
 overview(new URLSearchParams(location.search).get('view')==='list');
 refresh();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
 setInterval(()=>{if(!document.hidden)refresh();},8000);
 startHelix();
