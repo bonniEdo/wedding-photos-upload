@@ -39,13 +39,13 @@ ctx.performance={now:()=>100};
 ctx.cancelAnimationFrame=ctx.requestAnimationFrame=()=>{};
 ctx.document.querySelector=()=>null;
 vm.runInContext('nextPreview=10000;stop()',ctx);
-ctx.idleTick(4099);
+ctx.idleTick(1599);
 assert.ok(Math.abs(star.px-351)<1e-6);
-ctx.idleTick(4132);
+ctx.idleTick(1632);
 assert.ok(star.px>351);
 const afterResume=star.px;
 element.inert=true;
-ctx.idleTick(4170);
+ctx.idleTick(1670);
 assert.equal(star.px,afterResume);
 
 // A fading guest still reserves space until the transition finishes.

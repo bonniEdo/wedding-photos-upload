@@ -35,7 +35,7 @@ function createRelay(panel){
     });
     layout();
     if(!reduced.matches)friends.animate([{opacity:0},{opacity:1}],{duration:420});
-    resume=performance.now()+1400;
+    resume=performance.now()+500;
     if(nodes.length>1)frame=requestAnimationFrame(tick);
   }
   function layout(){
@@ -122,7 +122,7 @@ function createRelay(panel){
     if(Math.abs(speed)>.00004){
       offset+=speed*dt;
       speed*=Math.exp(-dt/230);
-    }else if(now>resume&&!reduced.matches&&!friends.matches(':focus-within')){
+    }else if(now>resume&&!reduced.matches&&!friends.querySelector(':focus-visible')){
       offset+=dt*.012/spacing;
     }else return;
     draw();
@@ -152,7 +152,7 @@ function createRelay(panel){
   panel.onpointerup=panel.onpointercancel=panel.onlostpointercapture=e=>{
     if(e.pointerId!==drag?.id)return;
     if(reduced.matches||e.type==='pointercancel'||e.timeStamp-drag.time>85)speed=0;
-    drag=null;resume=performance.now()+3500;
+    drag=null;resume=performance.now()+idleDelay;
   };
   panel.addEventListener('click',e=>{
     if(moved&&e.detail&&!e.target.closest(".close,.gold")){e.stopPropagation();moved=false;}

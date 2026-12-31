@@ -90,7 +90,10 @@ function overview(showList=false){
   list.hidden=!showList;
   $('listView').textContent=showList?'✦ 返回星空':'⠿ 人物列表';
   if(showList)reveal(list);
-  else stop();
+  else {
+    stop();
+    resumeAt=0;
+  }
   const url=new URL(location.href);
   if(showList)url.searchParams.set('view','list');else url.searchParams.delete('view');
   history.replaceState(showList?{list:true}:null,'',url);

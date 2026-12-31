@@ -34,7 +34,7 @@ function project(axis,s){
   return axis[0]*s.u+axis[1]*s.v+axis[2]*s.z;
 }
 
-const idleDelay=4000;
+const idleDelay=1500;
 let resumeAt=0,previousTick=0,nextPreview=0,previousGuest,loadingGuest;
 const previews=new Map();
 const fadeTime=450;
