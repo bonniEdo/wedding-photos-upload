@@ -47,8 +47,8 @@ function selectStar(id,source=null){
   face($('portrait'),star.person);
   $('memory').textContent='一起的回憶 · '+star.person.count+' 張';
   detail.hidden=false;
-  camera.show(star,visits.at(-1));
-  $('closeFocus').focus({preventScroll:true});
+  camera.show(star,visits.at(-1),source);
+  $('openAlbum').focus({preventScroll:true});
 }
 let renderedData;
 function resize(){
@@ -195,7 +195,7 @@ window.addEventListener('popstate',event=>{
   if(id && graph?.byId.has(id))selectStar(id);
   else overview();
 });
-$('back').onclick=$('closeFocus').onclick=returnToSky;
+$('back').onclick=returnToSky;
 // Only a short tap on the backdrop dismisses the focused guest.
 let backdropTap;
 detail.addEventListener('pointerdown',e=>{
