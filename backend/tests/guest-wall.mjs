@@ -16,7 +16,7 @@ const call=(route,headers={},body)=>fetch(base+'/api/'+route,body===undefined?{h
   method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)
 });
 try {
-  for(const route of ['wall','config','photos/x/original','photos/x/image','face/people','face/people/x/portrait','face/thumbs/x.jpg'])
+  for(const route of ['wall','config','photos/twins','photos/x/original','photos/x/image','face/people','face/people/x/portrait','face/thumbs/x.jpg'])
     assert.equal((await call(route)).status,401);
   for(const route of ['photos/upload','face/find'])assert.equal((await call(route,{},{})).status,401);
   assert.equal((await call('guest/login',{},{code:'no'})).status,401);
@@ -41,6 +41,14 @@ try {
     assert.deepEqual((await (await call('wall',guest)).json()).ids,expected);
     assert.deepEqual(JSON.parse(await readFile(path.join(data,'wall.json'))),expected);
   }
+  const source='data:image/jpeg;base64,/9j/AA==',crop='data:image/jpeg;base64,/9j/AQ==';
+  const slots=[{source,crop,x:-.25,y:.2,zoom:2},null];
+  assert.equal((await call('admin/twins',{...guest,...header},{slots})).status,401);
+  assert.equal((await call('admin/twins',admin,{slots:[{...slots[0],zoom:20},null]})).status,400);
+  assert.equal((await call('admin/twins',admin,{slots})).status,200);
+  assert.deepEqual((await (await call('admin/twins',admin)).json()).slots,slots);
+  assert.deepEqual(await (await call('photos/twins',guest)).json(),{images:[crop,null]});
+  assert.deepEqual(JSON.parse(await readFile(path.join(data,'twins.json'))),slots);
   const visibility='admin/photos/visibility';
   const second=new FormData();
   second.append('photos',new Blob(['another'],{type:'image/jpeg'}),'second.jpg');

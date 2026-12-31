@@ -61,8 +61,10 @@ main {overflow:clip}
 #twins:has(#coupleImage:not([hidden])) {width:90px;height:90px;background:none}
 #twins:has(#coupleImage:not([hidden])) .bond {width:210%;opacity:.7}
 #twins:has(#coupleImage:not([hidden])) i {display:none}
-#twins:focus:not(:focus-visible) {outline:none}
-#twins:focus-visible {outline:2px solid #ffe4b3;outline-offset:4px}
+#twins i:has(img:not([hidden])) {width:58px;box-shadow:0 0 14px #fbc68555}
+#twins i:has(img:not([hidden])):after {display:none}
+#twins i img:not([hidden]) {display:block;width:100%;height:100%;border-radius:50%;border:1.5px solid #ffe1aa;box-sizing:border-box;pointer-events:none}
+#twins i+i img {border-color:#ffc2b1}
 #coupleImage {position:relative;display:block;width:100%;height:100%;object-fit:cover;border:1px solid #ffe4b3;border-radius:50%;box-shadow:0 0 0 2px #312235,0 0 0 3px #ffe4b3,0 0 14px #ffc16340}
 #coupleImage[hidden] {display:none}
 .focused #sky,.listing #sky {opacity:.16}

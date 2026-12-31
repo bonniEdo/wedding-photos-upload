@@ -1,5 +1,5 @@
 let data={people:[],connections:[]}, graph, signature='', selected=null;
-let busy=false, request, download, selfieURL, coupleURL;
+let busy=false, request, download, selfieURL;
 const stage=$('stage'), detail=$('detail'), album=$('results'), list=$('listPanel');
 function reveal(element){
   element.hidden=false;
@@ -212,17 +212,21 @@ $('listView').onclick=()=>overview(list.hidden);
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!document.querySelector('dialog[open]'))returnToSky();
 });
-const couple=$('coupleImage');
-couple.onload=()=>couple.hidden=false;
-couple.onerror=()=>couple.hidden=true;
-if(window.WEDDING_CONFIG?.COUPLE_PHOTO_URL)couple.src=window.WEDDING_CONFIG.COUPLE_PHOTO_URL;
-$('twins').onclick=()=>$('coupleFile').click();
-$('coupleFile').onchange=e=>{
-  const file=e.target.files[0];
-  if(!file)return;
-  if(coupleURL)URL.revokeObjectURL(coupleURL);
-  couple.src=coupleURL=URL.createObjectURL(file);
-};
+async function loadTwins(){
+  const {images}=await get('/api/photos/twins').catch(()=>({}));
+  if(images?.some(Boolean)){
+    document.querySelectorAll('#twins i img').forEach((img,i)=>{
+      if(!images[i])return;
+      img.onload=()=>img.hidden=false;
+      img.src=images[i];
+    });
+  }else if(window.WEDDING_CONFIG?.COUPLE_PHOTO_URL){
+    const couple=$('coupleImage');
+    couple.onload=()=>couple.hidden=false;
+    couple.src=window.WEDDING_CONFIG.COUPLE_PHOTO_URL;
+  }
+}
+loadTwins();
 overview(new URLSearchParams(location.search).get('view')==='list');
 refresh();
 setInterval(()=>{if(!document.hidden)refresh();},8000);

@@ -4,7 +4,7 @@ const {isIP}=require('node:net');
 // Only the dedicated tunnel listener can mark requests as public.
 // Match raw paths before Express routing or static file decoding.
 const pages=/^\/(?:|(?:people|photos|wall|selfie)\.html|config\.js|assets\/(?!admin-)(?:vendor\/)?[\w-][\w.-]*\.(?:js|css|svg|png|jpg|webp))$/;
-const reads=/^\/api\/(?:config|wall(?:\/qr)?|photos\/(?:status|[\w-]+\/(?:original|image))|face\/(?:people(?:\/[\w-]+\/(?:portrait|photos))?|thumbs\/[\w-]+\.jpg))$/;
+const reads=/^\/api\/(?:config|wall(?:\/qr)?|photos\/(?:status|twins|[\w-]+\/(?:original|image))|face\/(?:people(?:\/[\w-]+\/(?:portrait|photos))?|thumbs\/[\w-]+\.jpg))$/;
 const writes=new Set(['/api/guest/login','/api/guest/logout','/api/photos/upload','/api/face/find']);
 
 function publicEntry(app,getOrigin,instance,getProvider=()=>'cloudflared'){

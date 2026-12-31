@@ -166,7 +166,7 @@ function zoomBy(factor){
   scale=Math.min(4,Math.max(1,scale*factor));
   paint();
 }
-// The couple button sits above the sky. Handle both at their common parent.
+// The couple portrait sits above the sky. Handle both at their common parent.
 const surface=$('stage');
 surface.onpointerdown=e=>{
   if(sky.inert)return;

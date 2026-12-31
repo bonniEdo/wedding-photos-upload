@@ -6,6 +6,12 @@
 <section id="login" class="card login"><h2>新人管理登入</h2><form id="loginForm"><label for="password">管理密碼</label><input id="password" type="password" autocomplete="current-password" required><button id="loginBtn" class="blue" type="submit">登入</button></form><div class="note" style="margin-top:16px">第一次使用：在專案的 .env 設定 ADMIN_PASSWORD（至少 12 字元），再重新啟動 Node 與 Python。</div></section>
 <div id="status" class="status" role="status" aria-live="polite"></div>
 <section id="manager" hidden>
+<details class="card" id="twinEditor">
+  <summary>新人雙星照片</summary>
+  <p class="note">拖曳照片調整位置，滑動下方拉桿縮放。儲存後，賓客重新整理星空就能看見。</p>
+  <div id="twinSlots"></div>
+  <div class="actions"><button id="saveTwins" class="blue" disabled>儲存雙星</button><span id="twinStatus" role="status"></span></div>
+</details>
 <details class="card" id="regroup">
   <summary>重新分群</summary>
   <p id="groupConfig"></p>
@@ -55,4 +61,4 @@
 <dialog id="faceEditor" aria-labelledby="faceEditorTitle"><h2 id="faceEditorTitle">檢查照片中的人臉</h2><div id="faceStage" class="face-stage"></div><div id="faceChoices" class="face-choices"></div><p id="faceSelection" class="note" role="status"></p><div id="faceControls"><label for="faceTarget">移轉目標</label><select id="faceTarget"></select><img id="targetThumbnail" class="review-crop" alt="目標人物頭貼" hidden><div class="actions"><button id="moveFace" class="blue">移轉選定人臉</button><button id="approveFace" hidden>確認目前歸屬</button></div></div><div id="faceEditorError" class="status error" role="alert"></div><button id="closeFaceEditor">關閉</button></dialog>
 <dialog id="actionConfirm" aria-labelledby="actionConfirmTitle"><h2 id="actionConfirmTitle">確認整理操作</h2><p id="actionConfirmText" class="note"></p><div class="actions"><button id="actionCancel" autofocus>取消</button><button id="actionAccept" class="blue">確認操作</button></div></dialog>
 <dialog id="backfillEditor" aria-labelledby="backfillTitle"><h2 id="backfillTitle">複核補分析的人臉</h2><p id="backfillCandidateNote" class="note"></p><div id="backfillStage" class="face-stage"></div><div id="backfillChoices" class="face-choices"></div><div id="backfillError" class="status error" role="alert"></div><div class="actions"><button id="closeBackfill">關閉</button><button id="acceptBackfill" class="blue">確認加入選定漏臉</button></div></dialog>
-<script src="config.js"></script><script src="assets/api-client.js"></script><script src="assets/admin-face-tools.js"></script><script src="assets/admin-backfill.js"></script><script src="assets/admin-people.js"></script><script src="assets/admin-wall.js"></script></body></html>
+<script src="config.js"></script><script src="assets/api-client.js"></script><script src="assets/admin-face-tools.js"></script><script src="assets/admin-backfill.js"></script><script src="assets/admin-people.js"></script><script src="assets/admin-wall.js"></script><script src="assets/admin-twins.js"></script></body></html>

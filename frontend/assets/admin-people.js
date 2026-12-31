@@ -9,13 +9,13 @@ function confirmAction(message){
 }
 $('actionCancel').onclick=()=>$('actionConfirm').close('cancel');
 $('actionAccept').onclick=()=>$('actionConfirm').close('confirm');
-function showLogin(){$('personFilter').value='visible';resetGroups();$('moderation').open=false;$('wallItems').replaceChildren();faceTools.reset();backfillTools.reset();writeRetries.clear();WeddingAPI.setAdminToken(null);loggedIn=false;$('login').hidden=false;$('manager').hidden=true;$('logout').hidden=true;selected.clear();people=[];$('people').replaceChildren();$('albumPhotos').replaceChildren();$('album').hidden=true;albumSequence++;if($('confirm').open)$('confirm').close();if($('actionConfirm').open)$('actionConfirm').close('cancel');}
+function showLogin(){$('twinEditor').open=false;$('personFilter').value='visible';resetGroups();$('moderation').open=false;$('wallItems').replaceChildren();faceTools.reset();backfillTools.reset();writeRetries.clear();WeddingAPI.setAdminToken(null);loggedIn=false;$('login').hidden=false;$('manager').hidden=true;$('logout').hidden=true;selected.clear();people=[];$('people').replaceChildren();$('albumPhotos').replaceChildren();$('album').hidden=true;albumSequence++;if($('confirm').open)$('confirm').close();if($('actionConfirm').open)$('actionConfirm').close('cancel');}
 async function api(route,body){
  const options={method:body===undefined?'GET':'POST',credentials:'same-origin',headers:{'X-Admin-Request':'1'}};
  let retryKey=null;
  if(body!==undefined){
   const payload={...body};
-  if(!['login','logout','drive/sync','wall'].includes(route)){
+  if(!['login','logout','drive/sync','wall','twins'].includes(route)){
    retryKey=route+JSON.stringify(body);payload.request_id=writeRetries.get(retryKey)||requestId();writeRetries.set(retryKey,payload.request_id);
   }
   options.headers['Content-Type']='application/json';options.body=JSON.stringify(payload);

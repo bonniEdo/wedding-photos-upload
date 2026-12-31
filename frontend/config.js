@@ -6,7 +6,7 @@ window.WEDDING_CONFIG={
   // 選填：全部照片的 Google Drive 資料夾網址；空白由後端設定提供。
   ALL_PHOTOS_URL:'',
   // 選填：所有賓客共用的中央新人合照，填圖片網址或前端相對路徑。
-  // 例：'assets/couple.jpg'。頁面點選更換僅提供當次瀏覽器預覽。
+  // 例：'assets/couple.jpg'。管理後台設定的雙星照片優先。
   COUPLE_PHOTO_URL:'',
   // 電子喜帖：正式使用時請替換以下範例，確認後將 isSample 改為 false。
   INVITATION:{

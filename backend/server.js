@@ -226,6 +226,7 @@ app.use('/api/invitations',require('./invitations')({data:DATA}));
 const guest = require('./guest-access')(app);
 require('./admin-auth')(app,{guest,password:process.env.ADMIN_PASSWORD||'',
   secureCookie:process.env.ADMIN_COOKIE_SECURE==='true',faceURL:FACE_URL,driveSync,backupStatus});
+require('./twins')(app,DATA,atomicJSON);
 require('./wall')(app,{jobs,data:DATA,atomicJSON});
 if(process.env.SERVE_FRONTEND!=='false') app.use(express.static(path.join(__dirname,'../frontend')));
 app.get('/',(req,res)=>res.redirect('/photos.html'));

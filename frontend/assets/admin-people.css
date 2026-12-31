@@ -20,3 +20,8 @@ input[type=password],select,dialog { background:var(--bg); color:var(--ink); }
 #groupList > div { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 0; border-bottom: 1px solid #ffe0a338; }
 #groupList img { width: 60px; height: 60px; object-fit: cover; border-radius: 50%; box-shadow: 0 0 8px #ffce6855; }
 #wallItems label { display:block; cursor:pointer; overflow-wrap:anywhere; margin-bottom:10px; }
+#twinSlots {display:flex;flex-wrap:wrap;gap:20px;margin:18px 0}
+#twinSlots section {display:grid;justify-items:center;gap:14px;flex:1 1 220px}
+#twinSlots canvas {display:block;width:min(100%,220px);height:auto;aspect-ratio:1;border-radius:50%;border:2px solid #ffda94;background:#102851;touch-action:none;cursor:grab}
+#twinSlots section+section canvas {border-color:#ffbcae}
+#twinSlots input[type=range] {width:min(100%,220px)}

@@ -36,7 +36,7 @@
     <div id="sky" tabindex="0" aria-label="上下左右拖曳旋轉星空，雙指或加減鍵縮放，方向鍵移動">
       <div id="map"><canvas id="dust" aria-hidden="true"></canvas><div id="stars"></div></div>
     </div>
-    <button id="twins" aria-label="查看或更換新人合照">
+    <div id="twins" role="img" aria-label="新人雙星">
       <svg class="bond" viewBox="0 0 180 84" aria-hidden="true">
         <defs>
           <linearGradient id="silk">
@@ -48,9 +48,8 @@
         <path id="bondPath" pathLength="100" d="M90 42 C61 7 12 4 12 42 S61 77 90 42 S168 4 168 42 S119 77 90 42 Z"/>
         <use href="#bondPath" class="glints"/>
       </svg>
-      <i></i><i></i><img id="coupleImage" draggable="false" hidden alt="新人合照">
-    </button>
-    <input hidden type="file" id="coupleFile" accept="image/*">
+      <i><img hidden alt=""></i><i><img hidden alt=""></i><img id="coupleImage" draggable="false" hidden alt="新人合照">
+    </div>
     <div id="detail" hidden>
       <svg id="rays" aria-hidden="true">
         <defs>
