@@ -199,7 +199,10 @@ button:focus-visible, a:focus-visible, label:focus-within, [tabindex]:focus-visi
   .gallery-topbar .topbar-end { grid-column:2; }
   .gallery-topbar #connection { display:none; }
 }
+.gallery-nav [href="people.html?view=list"] {display:none}
 @media(max-width:800px){
+  .gallery-nav [href="people.html?view=list"] {display:grid}
+  .gallery-nav [href="wall.html"] {display:none}
   body { padding-bottom:calc(76px + env(safe-area-inset-bottom)); }
   .gallery-topbar { min-height:12px; }
   .gallery-topbar .gallery-nav {

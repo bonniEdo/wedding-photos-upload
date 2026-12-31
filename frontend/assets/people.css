@@ -17,7 +17,7 @@ h1,h2,p {margin:0;font-weight:500}
 .mast small {display:block;font:clamp(12px,1.3vw,20px) Georgia;letter-spacing:.5em;margin:6px 0}
 .mast h1:after {content:'✦';display:block;font-size:17px;background:linear-gradient(90deg,transparent,#fcd995,transparent) center/85% 1px no-repeat}
 .guests,.tools,.memories header {display:flex;align-items:center;gap:14px}
-.guests {font-size:18px;letter-spacing:.12em}
+.guests {width:fit-content;border:0;padding:0;min-height:44px;font-family:inherit;font-size:18px;letter-spacing:.12em}
 .guests span:first-child {font:42px Georgia;transform:rotate(-45deg)}
 #stage {position:relative;height:61svh;min-height:345px}
 main {overflow:clip}
@@ -216,3 +216,9 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
   mask:radial-gradient(circle closest-side at 28.571% 50%,#000 99%,transparent 100%),
        radial-gradient(circle closest-side at 71.429% 50%,#000 99%,transparent 100%);
 }
+
+@media(max-width:800px){
+  .tools {display:none}
+}
+#sky {outline:none;-webkit-tap-highlight-color:transparent}
+#sky:focus-visible:not(.pointer-focus) {outline:2px solid var(--gold);outline-offset:-2px}

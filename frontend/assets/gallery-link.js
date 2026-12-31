@@ -8,7 +8,7 @@
   }
   const links = [
     ['photos.html','上傳照片'],['people.html','相遇星球'],
-    ['selfie.html','找自己'],['wall.html','照片牆'],
+    ['people.html?view=list','人物列表'],['selfie.html','找自己'],['wall.html','照片牆'],
     ['https://bonniedo.github.io/yo-bo-invitation/','喜帖 ↗']
   ];
   nav.replaceChildren(...links.map(([href,title])=>{

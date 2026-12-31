@@ -42,7 +42,7 @@ function selectStar(id,source=null){
   if(switching && source)visits.push(selected);
   stop();request?.abort();selected=id;
   list.hidden=true;
-  $('listView').textContent='⠿ 人物列表';
+  syncNavigation();
   stage.className='focused';sky.inert=true;
   face($('portrait'),star.person);
   $('memory').textContent='一起的回憶 · '+star.person.count+' 張';
@@ -76,7 +76,7 @@ function overview(showList=false){
   stage.className=showList?'listing':'';
   sky.inert=showList;
   list.hidden=!showList;
-  $('listView').textContent=showList?'✦ 返回星空':'⠿ 人物列表';
+  syncNavigation();
   if(showList)reveal(list);
   else {
     stop();
@@ -196,7 +196,43 @@ window.addEventListener('popstate',event=>{
   else overview();
 });
 $('back').onclick=$('closeFocus').onclick=returnToSky;
+// Only a short tap on the backdrop dismisses the focused guest.
+let backdropTap;
+detail.addEventListener('pointerdown',e=>{
+  backdropTap=e.target===detail && e.isPrimary && e.button===0 ? e : null;
+});
+detail.addEventListener('pointermove',e=>{
+  if(backdropTap && Math.hypot(e.clientX-backdropTap.clientX,e.clientY-backdropTap.clientY)>8)backdropTap=null;
+});
+detail.addEventListener('pointercancel',()=>backdropTap=null);
+detail.addEventListener('click',e=>{
+  if(e.target===detail && backdropTap && e.timeStamp-backdropTap.timeStamp<550)returnToSky();
+  backdropTap=null;
+});
+const bottomBar=matchMedia('(max-width:800px)');
+const galaxyLink=document.querySelector('.gallery-nav [href="people.html"]');
+const listLink=document.querySelector('.gallery-nav [href="people.html?view=list"]');
+function syncNavigation(){
+  const current=bottomBar.matches&&!list.hidden?listLink:galaxyLink;
+  for(const link of [galaxyLink,listLink]){
+    if(link===current)link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  $('listView').textContent=list.hidden?'⠿ 人物列表':'✦ 返回星空';
+}
+bottomBar.addEventListener('change',syncNavigation);
+for(const link of [galaxyLink,listLink]){
+  link.onclick=e=>{
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+    e.preventDefault();
+    overview(link===listLink);
+  };
+}
+document.querySelector('.guests').onclick=()=>overview(true);
 $('listView').onclick=()=>overview(list.hidden);
+sky.addEventListener('pointerdown',()=>sky.classList.add('pointer-focus'));
+sky.addEventListener('blur',()=>sky.classList.remove('pointer-focus'));
+sky.addEventListener('keydown',()=>sky.classList.remove('pointer-focus'));
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!document.querySelector('dialog[open]'))returnToSky();
 });
