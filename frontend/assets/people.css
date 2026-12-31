@@ -11,6 +11,7 @@
 main {position:relative;display:flex;flex-direction:column;min-height:96svh;padding:18px 3vw 0}
 button {background:transparent;border:1px solid #edc581ba;border-radius:5px;color:inherit;min-height:42px;padding:0 16px;letter-spacing:.08em}
 button:hover {background-color:#f7cd8920}
+.mast {display:grid;grid-template-columns:1fr auto 1fr;align-items:start;font-family:var(--serif)}
 h1,h2,p {margin:0;font-weight:500}
 .mast h1 {font-size:clamp(32px,4vw,66px);text-align:center;letter-spacing:.15em;line-height:1.4;text-shadow:0 0 20px #ffce7640}
 .mast small {display:block;font:clamp(12px,1.3vw,20px) Georgia;letter-spacing:.5em;margin:6px 0}
@@ -66,17 +67,17 @@ main {overflow:clip}
 #people {display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:18px;margin-top:20px}
 #people button {border:0;padding:0;font-size:13px}
 #people img {--face:72px;box-shadow:none;margin-bottom:6px;border-width:1px}
-#empty,#queue:not(:empty) {position:absolute;left:0;top:50%;width:100%;text-align:center;pointer-events:none}
-#queue:not(:empty) {top:auto;bottom:0;background:#071835;font-size:13px;z-index:3}
-.gallery-footer {margin:0 4vw;border:none;padding:4px 0;font-size:12px}
-.gallery-footer button {padding:0;min-height:36px}
-.gallery-nav [aria-current="page"]::after {clip-path:circle(25%)}
-#couplePreview {display:flex;align-items:center;gap:8px}
-#coupleImage {width:36px;height:36px;border-radius:50%;object-fit:cover}
+#empty {position:absolute;bottom:0;width:100%;text-align:center;pointer-events:none}
+.tools {align-self:flex-end;margin:8px 1vw 0;font-size:14px}
+.tools button {min-height:44px;padding:0 14px;background:#06152bc9;border:1px solid #dabe8866;color:#f4dbad}
+.vow {text-align:center;font:clamp(16px,1.5vw,24px) var(--serif);letter-spacing:.2em;margin:auto 0 2svh;text-shadow:0 1px 6px #000}
+.vow:before,.vow:after {content:'✦';margin:0 22px}
+#queue {text-align:center;font-size:13px}
+.gallery-footer {margin:0 4vw;border:none}
 #finder {width:min(420px,94vw);text-align:center;padding:38px}
 #finder p {margin:14px 0}
 #finder::backdrop {background:#02091aba}
-#results {display:grid;grid-template-columns:26% 1fr;gap:2%;align-items:center;margin:auto 4vw}
+#results {display:grid;grid-template-columns:26% 1fr;gap:2%;align-items:center;margin:2svh 0}
 #results aside {text-align:center;--face:clamp(110px,14vw,205px)}
 aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
 .memories {max-height:58svh}
@@ -88,8 +89,16 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
 #photos img {aspect-ratio:4/3;border-radius:7px}
 #photos a {margin:6px 0}
 #results:not([hidden])~.tools {display:none}
-
+@media(prefers-reduced-motion:no-preference){
+  .star:after {animation:shine 4s ease-in-out infinite alternate;animation-delay:inherit}
+  @keyframes shine {from{opacity:.4}to{opacity:1}}
+  #twins {transition:left .4s ease,opacity .3s}
+}
 @media(max-width:900px){
+  .mast {grid-template-columns:1fr;justify-items:center;gap:4px}
+  h1 {grid-column:1/-1;grid-row:1}
+  .guests {font-size:13px;gap:6px}
+  .guests span:first-child {font-size:27px}
   #photos {grid-template-columns:repeat(2,minmax(0,1fr))}
   .guests {white-space:nowrap}
   .vow {font-size:14px;letter-spacing:.06em}
@@ -112,6 +121,7 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
   #back,#zip {padding:0 8px;font-size:12px}
   .memories {padding:12px;max-height:53svh}
   #photos {gap:10px}
+  .vow {padding-top:20px}
 }
 .star img {background:#081427;z-index:1;position:absolute;left:50%;top:50%;width:var(--preview-size);aspect-ratio:1;object-fit:cover;border-radius:50%;border:1px solid #ffe4b3;box-shadow:0 0 5px #04132b,0 0 12px #ffda9259;opacity:0;transform:translate(-50%,-50%) scale(.3);transition:opacity .45s,transform .45s;pointer-events:none}
 /* Keep depth dimming on bare stars only. The image handles its own fade. */

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import test from 'node:test';
 
 const element={addEventListener(){},style:{},clientWidth:900,clientHeight:450};
 const ctx=vm.createContext({
@@ -22,8 +21,6 @@ for(const direction of [1,-1]){
     }
     assert.ok(Math.abs(star.button.style.opacity-initial)<1e-6);
   }
-  vm.runInContext('layout=helixLayout(900,580,1); buttons=Array(128); paint=()=>{}',ctx);
-  return {ctx,events,reduced,helix,state:()=>vm.runInContext('({phase,travel,zoom})',ctx)};
 }
 
 // After pitching 90 degrees, the front point reaches the lower pole.

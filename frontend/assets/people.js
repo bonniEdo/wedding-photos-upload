@@ -24,7 +24,7 @@ function tile(person,label){
   const button=document.createElement('button'),img=document.createElement('img');
   img.src=WeddingAPI.url(person.thumbnail);img.alt='';img.loading='lazy';
   button.append(img,document.createTextNode(label));
-  button.onclick=()=>selectGuest(person.id);
+  button.onclick=()=>selectStar(person.id);
   return button;
 }
 const relay=createRelay(detail);
@@ -86,9 +86,9 @@ function overview(showList=false){
   selected=null;detail.hidden=true;album.hidden=true;stage.hidden=false;
   $('albumFace').removeAttribute('src');$('photos').replaceChildren();
   stage.className=showList?'listing':'';
-  helix.inert=showList;
+  sky.inert=showList;
   list.hidden=!showList;
-  $('listView').textContent=showList?'返回雙螺旋':'人物列表';
+  $('listView').textContent=showList?'✦ 返回星空':'⠿ 人物列表';
   if(showList)reveal(list);
   else {
     stop();
@@ -109,10 +109,8 @@ async function refresh(){
       data=result;signature=next;
       $('personTotal').textContent=data.people.length+' 位賓客';
       $('empty').hidden=!!data.people.length;
-      $('empty').textContent='正在等待第一張照片';
+      $('empty').textContent='星空正等待第一張照片';
       $('people').replaceChildren(...data.people.map(p=>tile(p,p.count+' 張')));
-      graph=guestGraph(data.people,data.connections||[]);
-      drawGuests(graph.guests);
       resize();
       if(selected){
         for(let i=visits.length-1;i>=0;i--)if(!graph.byId.has(visits[i].id))visits.splice(i,1);
@@ -120,18 +118,18 @@ async function refresh(){
       }
     }
     $('queue').textContent='';
-  }catch(e){$('queue').textContent='無法更新賓客名單，請重新整理。'+e.message;}
+  }catch(e){$('queue').textContent='無法更新星空，請重新整理。'+e.message;}
   finally{busy=false;}
 }
 function showAlbum(items,person,note){
-  download?.abort();pauseHelix();
+  download?.abort();stop();
   stage.hidden=true;
   if(person)face($('albumFace'),person);
   else {
     delete $('albumFace').dataset.id;
     $('albumFace').src=selfieURL;
   }
-  $('greeting').textContent=person?'我們的相遇':items.length?'在照片裡找到你了':'還沒找到你';
+  $('greeting').textContent=person?'我們的相遇':items.length?'在星空裡，找到你了':'還沒找到你';
   renderPhotos(items,'一起的回憶 · '+items.length+' 張',note);
   const zip=$('zip');
   zip.disabled=!items.length;zip.textContent='⇩ 全部下載';
@@ -189,7 +187,7 @@ async function saveAll(items){
     if(controller.signal.aborted)return;
     const link=document.createElement('a');
     link.href=URL.createObjectURL(new Blob(chunks,{type:'application/zip'}));
-    link.download='our-connections.zip';link.click();
+    link.download='our-universe.zip';link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),60000);
   }catch(e){if(!controller.signal.aborted)$('resultNote').textContent=e.message;}
   finally{if(download===controller){button.disabled=false;button.textContent='⇩ 全部下載';}}
@@ -200,25 +198,25 @@ document.querySelector('.gallery-nav a[href="selfie.html"]').addEventListener('c
   $('finder').showModal();
 });
 $('dismiss').onclick=()=>$('finder').close();
-function returnToHelix(){
-  if(history.state?.guestView)history.back();
+function returnToSky(){
+  if(history.state?.starView)history.back();
   else overview();
 }
 window.addEventListener('popstate',event=>{
-  const id=event.state?.guestView;
-  if(id && graph?.byId.has(id))selectGuest(id);
-  else overview(!!event.state?.list);
+  const id=event.state?.starView;
+  if(id && graph?.byId.has(id))selectStar(id);
+  else overview();
 });
-$('back').onclick=$('closeFocus').onclick=returnToHelix;
+$('back').onclick=$('closeFocus').onclick=returnToSky;
 $('listView').onclick=()=>overview(list.hidden);
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&!document.querySelector('dialog[open]'))returnToHelix();
+  if(e.key==='Escape'&&!document.querySelector('dialog[open]'))returnToSky();
 });
 const couple=$('coupleImage');
 couple.onload=()=>couple.hidden=false;
 couple.onerror=()=>couple.hidden=true;
 if(window.WEDDING_CONFIG?.COUPLE_PHOTO_URL)couple.src=window.WEDDING_CONFIG.COUPLE_PHOTO_URL;
-$('couplePreview').onclick=()=>$('coupleFile').click();
+$('twins').onclick=()=>$('coupleFile').click();
 $('coupleFile').onchange=e=>{
   const file=e.target.files[0];
   if(!file)return;
@@ -228,4 +226,5 @@ $('coupleFile').onchange=e=>{
 overview(new URLSearchParams(location.search).get('view')==='list');
 refresh();
 setInterval(()=>{if(!document.hidden)refresh();},8000);
-startHelix();
+resumeAt=0;
+requestAnimationFrame(idleTick);
