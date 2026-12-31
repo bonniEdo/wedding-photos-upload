@@ -35,7 +35,9 @@ main {overflow:clip}
 #sky:active {cursor:grabbing}
 #map {will-change:transform}
 #rays {pointer-events:none;fill:none}
-#track,#halfTrack {stroke:#efc67a99}
+#track,#halfTrack {stroke:url(#orbitLight);stroke-width:1.15}
+#orbitDust {fill:#ffe2ae}
+#friends button img {filter:brightness(var(--light,1))}
 #trail {stroke:#ffdf9d;stroke-width:2;stroke-dasharray:1 6;stroke-linecap:round}
 .star,#twins,#friends button,#primary {position:absolute;transform:translate(-50%,-50%);padding:0;border:0}
 .star {width:clamp(22px,3vw,42px);aspect-ratio:1;min-height:0;border-radius:50%;touch-action:none}

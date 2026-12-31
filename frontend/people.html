@@ -39,7 +39,17 @@
     <button id="twins" aria-label="查看或更換新人合照"><i></i><i></i><img id="coupleImage" draggable="false" hidden alt="新人合照"></button>
     <input hidden type="file" id="coupleFile" accept="image/*">
     <div id="detail" hidden>
-      <svg id="rays" aria-hidden="true"><ellipse id="track"/><path id="halfTrack"/><path id="trail"/></svg>
+      <svg id="rays" aria-hidden="true">
+        <defs>
+          <linearGradient id="orbitLight" x1="0" y1="0" x2="0" y2="1">
+            <stop stop-color="#91baff" stop-opacity=".13"/>
+            <stop offset=".5" stop-color="#efcc94" stop-opacity=".38"/>
+            <stop offset="1" stop-color="#ffe1aa" stop-opacity=".87"/>
+          </linearGradient>
+        </defs>
+        <ellipse id="track"/><path id="halfTrack"/>
+        <g id="orbitDust"></g><path id="trail"/>
+      </svg>
       <button class="close" id="closeFocus" aria-label="返回星空">← 返回星空</button>
       <div id="primary"><img id="portrait" alt="選取的人物"><p id="memory"></p><button class="gold" id="openAlbum">查看合照 ↗</button></div>
       <div id="friends"></div>
