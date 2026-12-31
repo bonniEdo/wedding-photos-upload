@@ -1,5 +1,13 @@
-.people-page {max-width:none;padding-inline:0;background:#020d21;color:#ffe2af}
-.people-page::before {background:url(universe.png) center bottom/100% 100% no-repeat}
+.people-page {max-width:none;padding-inline:0;background:#02060e;color:#ffe2af}
+.people-page::before {background:url(universe.png) center bottom/100% 100% no-repeat;
+  mask-image:linear-gradient(#000 46%,transparent 64%);
+}
+/* Share the lower horizon across views. The source horizon starts at 74%. */
+.people-page::after {
+  content:"";position:fixed;inset:auto 0 0;height:50%;z-index:-1;pointer-events:none;
+  background:url(universe.png) center bottom/100% 100% no-repeat;
+  mask-image:linear-gradient(transparent 48%,#000 72%);
+}
 main {position:relative;display:flex;flex-direction:column;min-height:96svh;padding:18px 3vw 0}
 button {background:transparent;border:1px solid #edc581ba;border-radius:5px;color:inherit;min-height:42px;padding:0 16px;letter-spacing:.08em}
 button:hover {background-color:#f7cd8920}
@@ -12,41 +20,14 @@ h1,h2,p {margin:0;font-weight:500}
 .guests {font-size:18px;letter-spacing:.12em}
 .guests span:first-child {font:42px Georgia;transform:rotate(-45deg)}
 #stage {position:relative;height:61svh;min-height:345px}
-/* Only the horizon strip stays fixed. The canvas renders the galaxy. */
 main {overflow:clip}
-#stage::before {
-  content:"";position:absolute;pointer-events:none;z-index:-1;
-  left:50%;top:50%;transform:translate(-49.4%,-47%);
-  width:108%;height:157%;
-  /* Keep the rim and the horizon artwork in the same coordinate system. */
-  --earth:url(galaxy.png);
-  --curve:100% 45% at 48% 134.25%;
-  background:
-    radial-gradient(ellipse var(--curve),
-      transparent 97%,#efce9e24 99.25%,#ffe7c282 100%,
-      #f4d4a631 100.75%,#efce9e10 102%,transparent 106%),
-    var(--earth);
-  background-position:center;
-  background-size:100% 100%;
-  background-repeat:no-repeat;
-  filter:saturate(.86);
-  opacity:.93;
-  mask-image:linear-gradient(transparent 84%,#000 88%,#000 96%,transparent);
-  transition:opacity .35s;
-}
-#stage.focused::before,#stage.listing::before {opacity:.24}
 .mast {min-height:calc(22svh - 18px)}
 @media(min-width:901px){
-  #stage::before {
-    transform-origin:50% 89.25%;
-    transform:translate(-49.4%,-49.6%) scaleY(1.65);
-  }
   #stage {height:calc(61svh - 40px)}
   .mast {min-height:calc(22svh - 42px)}
   #stage:not([hidden]) ~ .vow {padding-top:10svh}
 }
 @media(max-width:900px){
-  #stage::before {height:148%;background-size:132% 100%;mask-image:linear-gradient(transparent 84%,#000 88%,#000 96%,transparent)}
   .mast {min-height:0}
 }
 #sky,#map,#detail,#rays,#listPanel {position:absolute;inset:0;width:100%;height:100%}
@@ -123,20 +104,11 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
   .vow {font-size:14px;letter-spacing:.06em}
   .vow:before,.vow:after {display:none}
   main {min-height:calc(100svh - 65px)}
-  .people-page::before {background-size:auto 100%}
+  .people-page::before,.people-page::after {background-size:auto 100%}
 }
 @media(max-width:700px){
   #stage {min-height:300px;height:clamp(300px,calc(100svh - 365px),135vw)}
   #stage.focused,#stage.listing {min-height:380px}
-  #stage::before {
-    width:111%;height:136%;
-    transform:translate(-48.1%,-46.3%);
-    --earth:url(galaxy-mobile.png);
-    --curve:100% 23% at 48.5% 115.12%;
-    background-size:100% 100%;
-    mask-image:linear-gradient(transparent 86%,#000 91% 96%,transparent);
-    filter:saturate(.9);
-  }
   .tools {margin-right:2vw}
   .guests {color:#d5c4a9}
   .mast h1 {font-size:clamp(30px,8.5vw,40px)}
@@ -162,7 +134,7 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
   .tools {margin-top:0}
 }
 #dust {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.people-page:has(#stage:not([hidden]))::before {background:#02060e url(gallery-stars.svg) center/420px repeat}
+.people-page:has(#stage:not([hidden]))::before {background:#02060e url(gallery-stars.svg) center/420px repeat;mask-image:none}
 
 .star .portrait-rays {
   position:absolute;left:50%;top:50%;pointer-events:none;
