@@ -61,7 +61,11 @@ main {overflow:clip}
 #twins:has(#coupleImage:not([hidden])) {width:90px;height:90px;background:none}
 #twins:has(#coupleImage:not([hidden])) .bond {width:210%;opacity:.7}
 #twins:has(#coupleImage:not([hidden])) i {display:none}
-#twins i:has(img:not([hidden])) {width:58px;box-shadow:0 0 14px #fbc68555}
+#twins:has(i img:not([hidden]),#joinedPhoto:not([hidden])) {
+  width:220px;height:200px;pointer-events:none;
+}
+#twins:has(i img:not([hidden]),#joinedPhoto:not([hidden])) .bond {width:145%}
+#twins i:has(img:not([hidden])) {width:116px;box-shadow:0 0 14px #fbc68555}
 #twins i:has(img:not([hidden])):after {display:none}
 #twins i img:not([hidden]) {display:block;width:100%;height:100%;border-radius:50%;border:1.5px solid #ffe1aa;box-sizing:border-box;pointer-events:none}
 #twins i+i img {border-color:#ffc2b1}
@@ -207,7 +211,7 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
 }
 #joinedPhoto,#twins:has(#joinedPhoto:not([hidden]))::before {
   position:absolute;box-sizing:content-box;left:50%;top:50%;transform:translate(-50%,-50%);
-  width:119px;aspect-ratio:7/4;
+  width:238px;aspect-ratio:7/4;
   mask:radial-gradient(circle closest-side at 28.571% 50%,#000 99%,transparent 100%),
        radial-gradient(circle closest-side at 71.429% 50%,#000 99%,transparent 100%);
 }

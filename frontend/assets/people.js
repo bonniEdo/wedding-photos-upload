@@ -214,6 +214,7 @@ document.addEventListener('keydown',e=>{
 });
 async function loadTwins(){
   const {images,shared}=await get('/api/photos/twins').catch(()=>({}));
+  twinPortraits=Boolean(shared||images?.some(Boolean));
   if(shared){
     const photo=$('joinedPhoto');
     photo.onload=()=>photo.hidden=false;
