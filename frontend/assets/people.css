@@ -16,7 +16,7 @@ h1,h2,p {margin:0;font-weight:500}
 .mast h1 {font-size:clamp(32px,4vw,66px);text-align:center;letter-spacing:.15em;line-height:1.4;text-shadow:0 0 20px #ffce7640}
 .mast small {display:block;font:clamp(12px,1.3vw,20px) Georgia;letter-spacing:.5em;margin:6px 0}
 .mast h1:after {content:'✦';display:block;font-size:17px;background:linear-gradient(90deg,transparent,#fcd995,transparent) center/85% 1px no-repeat}
-.guests,.tools,.memories header {display:flex;align-items:center;gap:14px}
+.guests,.memories header {display:flex;align-items:center;gap:14px}
 .guests {width:fit-content;border:0;padding:0;min-height:44px;font-family:inherit;font-size:18px;letter-spacing:.12em}
 .guests span:first-child {font:42px Georgia;transform:rotate(-45deg)}
 #stage {position:relative;height:61svh;min-height:345px}
@@ -81,8 +81,6 @@ main {overflow:clip}
 #people button {border:0;padding:0;font-size:13px}
 #people img {--face:72px;box-shadow:none;margin-bottom:6px;border-width:1px}
 #empty {position:absolute;bottom:0;width:100%;text-align:center;pointer-events:none}
-.tools {align-self:flex-end;margin:8px 1vw 0;font-size:14px}
-.tools button {min-height:44px;padding:0 14px;background:#06152bc9;border:1px solid #dabe8866;color:#f4dbad}
 .vow {text-align:center;font:clamp(16px,1.5vw,24px) var(--serif);letter-spacing:.2em;margin:auto 0 2svh;text-shadow:0 1px 5px #03102b,0 1px 12px #03102b}
 .vow:before,.vow:after {content:'✦';margin:0 22px}
 #queue {text-align:center;font-size:13px}
@@ -101,7 +99,6 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
 #photos {grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0}
 #photos img {aspect-ratio:4/3;border-radius:7px}
 #photos a {margin:6px 0}
-#results:not([hidden])~.tools {display:none}
 @media(prefers-reduced-motion:no-preference){
   .star:after {animation:shine 4s ease-in-out infinite alternate;animation-delay:inherit}
   @keyframes shine {from{opacity:.4}to{opacity:1}}
@@ -122,7 +119,6 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
 @media(max-width:700px){
   #stage {min-height:300px;height:clamp(300px,calc(100svh - 365px),135vw)}
   #stage.listing {min-height:380px}
-  .tools {margin-right:2vw}
   .guests {color:#d5c4a9}
   .mast h1 {font-size:clamp(30px,8.5vw,40px)}
   .mast #twins {
@@ -149,7 +145,6 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
 @media(max-width:700px) and (max-height:640px){
   main {padding-top:4px}
   .mast {gap:0}
-  .tools {margin-top:0}
 }
 #dust {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .people-page:has(#stage:not([hidden]))::before {
@@ -228,7 +223,6 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
 }
 
 @media(max-width:800px){
-  .tools {display:none}
   .people-page main {min-height:0}
   .people-page main:has(#stage:not([hidden])) {
     flex:none;min-height:calc(100svh - 88px - env(safe-area-inset-bottom));
