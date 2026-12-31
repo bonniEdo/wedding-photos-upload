@@ -200,6 +200,15 @@ $('listView').onclick=()=>overview(list.hidden);
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!document.querySelector('dialog[open]'))returnToSky();
 });
+const mobileHeader=matchMedia('(max-width:700px)');
+function positionTwins(){
+  const twins=$('twins');
+  if(mobileHeader.matches)document.querySelector('.mast h1').after(twins);
+  else sky.after(twins);
+}
+mobileHeader.addEventListener('change',positionTwins);
+positionTwins();
+
 async function loadTwins(){
   const {images,shared}=await get('/api/photos/twins').catch(()=>({}));
   twinPortraits=Boolean(shared||images?.some(Boolean));

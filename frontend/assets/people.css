@@ -126,7 +126,12 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
   .tools {margin-right:2vw}
   .guests {color:#d5c4a9}
   .mast h1 {font-size:clamp(30px,8.5vw,40px)}
-  #twins {scale:.66;transform-origin:left top}
+  .mast #twins {
+    position:relative;grid-row:2;left:auto;top:auto;transform:none;scale:.66;
+    margin-block:-14px;pointer-events:none;
+  }
+  .mast #twins:has(i img:not([hidden]),#joinedPhoto:not([hidden])) {margin-block:-48px}
+  main:has(#stage[hidden]) .mast #twins {display:none}
   #memory {margin:8px 0;font-size:15px}
   #results {display:block}
   #results aside {--face:64px;display:flex;align-items:center;gap:8px;margin-bottom:12px}

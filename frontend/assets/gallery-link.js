@@ -29,7 +29,8 @@
   dialog.innerHTML=`<form>
     <small>OUR WEDDING · GUEST ACCESS</small>
     <h2>歡迎來到婚禮相簿</h2>
-    <label>婚禮邀請碼<input type="password" required maxlength="128" autocomplete="off"></label>
+    <label for="guest-code">婚禮邀請碼</label>
+    <input id="guest-code" type="password" required maxlength="128" autocomplete="off">
     <p role="alert"></p><button>進入相簿</button>
   </form>`;
   document.body.append(dialog);

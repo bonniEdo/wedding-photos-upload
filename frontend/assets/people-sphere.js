@@ -52,12 +52,10 @@ function bounds(s){
 }
 let twinPortraits=false;
 function clearance({x,y,r},others){
-  const center=width<700?54:80;
-  // Reserve the two-lobed silhouette without wasting space above and below.
-  const ratio=window.innerWidth<=700 ? .66 : 1;
-  const middle=twinPortraits
-    ? Math.hypot(Math.max(0,Math.abs(x)-66*ratio),y)-71*ratio
-    : Math.hypot(x,y)-center;
+  // On phones the couple sits in the header, leaving the full sky available.
+  const middle=window.innerWidth<=700 ? Infinity : twinPortraits
+    ? Math.hypot(Math.max(0,Math.abs(x)-66),y)-71
+    : Math.hypot(x,y)-(width<700?54:80);
   let gap=Math.min(width/2-Math.abs(x),height/2-Math.abs(y),middle)-r;
   for(const other of others)gap=Math.min(gap,Math.hypot(x-other.x,y-other.y)-r-other.r);
   return gap;

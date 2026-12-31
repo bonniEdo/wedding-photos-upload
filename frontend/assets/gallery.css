@@ -190,7 +190,8 @@ button:focus-visible, a:focus-visible, label:focus-within, [tabindex]:focus-visi
 .guest-gate p { font-size:14px; color:var(--muted); line-height:1.8; margin:14px 0; }
 .guest-gate [role=alert] { color:#ffcab9; }
 .guest-gate input { width:100%; font:inherit; border-radius:12px; padding:13px; border:1px solid var(--line); }
-.guest-gate input { background:var(--bg); margin-top:8px; color:white; }
+.guest-gate input { background:var(--bg); margin-top:8px; color:white; caret-color:var(--gold); }
+.guest-gate input:focus { outline:2px solid transparent; border-color:var(--gold); box-shadow:0 0 10px #ffe1aa24; }
 .guest-gate button { width:100%; }
 @media(max-width:1120px){
   .gallery-topbar { grid-template-columns:1fr auto; }
