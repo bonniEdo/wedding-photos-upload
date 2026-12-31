@@ -31,11 +31,12 @@ h1,h2,p {margin:0;font-weight:500}
 .guest img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;pointer-events:none}
 .guest:has(img) {color:transparent}
 .guest:hover,.guest:focus-visible {outline:2px solid #fff1c7;outline-offset:3px;box-shadow:0 0 20px #ffca7899}
-main:has(#stage:is(.focused,.listing,[hidden])) .mast,
+main:has(#stage:is(.focused,[hidden])) .mast,
 #stage.focused~.tools {display:none}
-#stage.listing {margin:12px 4vw 72px;min-height:420px}
-#stage.listing~.tools {bottom:10px}
-#stage.listing #helix {opacity:.12}
+main:has(#stage.listing:not(.switching)) .mast,#stage.listing:not(.switching) #helix {visibility:hidden}
+#stage.switching #helix {mask-image:none}
+#stage.switching #listPanel {overflow:hidden}
+#stage.switching {overflow:clip}
 #stage.focused #helix {
   opacity:.24;filter:saturate(.35);
 }
@@ -58,10 +59,17 @@ main:has(#stage:is(.focused,.listing,[hidden])) .mast,
 #friends img {margin-bottom:5px;border-width:1px}
 #more {margin-bottom:8px;background:#071835de;position:absolute;right:6%;bottom:0;font-size:13px}
 .close {position:absolute;top:0;right:0;font:28px Georgia;border:0;z-index:3}
-#listPanel,.memories,#finder {background:#051530ed;border:1px solid #dab373a1;border-radius:16px;padding:22px;overflow:auto;color:#ffe3b0}
-#people {display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:18px;margin-top:20px}
-#people button {border:0;padding:0;font-size:13px}
-#people img {--face:72px;box-shadow:none;margin-bottom:6px;border-width:1px}
+.memories,#finder {background:#051530ed;border:1px solid #dab373a1;border-radius:16px;padding:22px;overflow:auto;color:#ffe3b0}
+#listPanel {
+  inset:0 4vw auto;width:auto;height:calc(94% - 64px);overflow:auto;
+  padding:18px 10px 24px;scrollbar-color:#edc58188 transparent;scrollbar-gutter:stable both-edges;
+}
+#listPanel h2 {font:clamp(22px,2vw,32px) var(--serif);letter-spacing:.18em;text-align:center}
+#people {display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:24px 14px;margin-top:28px}
+#people button {border:0;padding:0;font-size:13px;color:#ffe2af}
+#people button:hover {background:transparent}
+#people img {--face:72px;box-shadow:0 0 8px #ffc16370,0 0 22px #ffbb5633;margin-bottom:8px;border-width:1px}
+#people button:is(:hover,:focus-visible) img {box-shadow:0 0 12px #ffc163,0 0 26px #ffbb5677}
 #empty,#queue:not(:empty) {position:absolute;left:0;top:50%;width:100%;text-align:center;pointer-events:none}
 #queue:not(:empty) {top:auto;bottom:0;background:#071835;font-size:13px;z-index:3}
 .gallery-footer {margin:0 4vw;border:none;padding:4px 0;font-size:12px}
@@ -97,6 +105,8 @@ aside h2 {font:clamp(17px,1.7vw,28px) var(--serif);margin:20px 0}
   #personTotal {font-size:13px;margin-top:4px}
   .tools {bottom:3%}
   .tools button {min-height:42px;padding:0 14px}
+  #listPanel {height:calc(97% - 56px);padding-inline:4px;scrollbar-gutter:auto}
+  #people {grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:20px 8px}
   #detail {--face:100px}
   #memory {margin:8px 0;font-size:15px}
   #more {right:50%;transform:translateX(50%);white-space:nowrap;min-height:33px}

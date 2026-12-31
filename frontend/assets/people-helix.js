@@ -12,6 +12,7 @@ function drawGuests(guests){
     const button=document.createElement('button');
     button.hidden=true;
     button.className='guest';
+    button.dataset.person=person.id;
     button.setAttribute('aria-label','第 '+(i+1)+' 位賓客，'+person.count+' 張照片');
     button.onclick=e=>selectGuest(person.id,e.currentTarget);
     button.textContent=i+1;

@@ -79,6 +79,7 @@ function selectGuest(id,source){
   pauseHelix();request?.abort();selected=id;page=0;
   list.hidden=true;
   $('listView').textContent='人物列表';
+  $('listView').setAttribute('aria-expanded','false');
   stage.className='focused';helix.inert=true;
   if(source?.classList.contains('guest'))source.classList.add('focusOrigin');
   face($('portrait'),guest.person);
@@ -98,6 +99,7 @@ function selectGuest(id,source){
   portrait.parentElement.focus({preventScroll:true});
 }
 function resize(){
+  finishListMotion();
   if(!stage.clientWidth||!stage.clientHeight)return;
   resizeHelix();
   if(selected)drawFriends();
@@ -121,16 +123,102 @@ function overview(showList=false){
   $('photos').replaceChildren();
   helix.querySelector('.focusOrigin')?.classList.remove('focusOrigin');
   helix.style.transform='';
-  stage.className=showList?'listing':'';
-  helix.inert=showList;
+  stage.className='';
+  setListMode(showList);
   list.hidden=!showList;
+  helix.inert=showList;
+  pauseHelix();
+  resize();
+}
+function setListMode(showList){
+  stage.classList.toggle('listing',showList);
   $('listView').textContent=showList?'關閉列表':'人物列表';
-  if(showList)reveal(list);
-  else pauseHelix();
+  $('listView').setAttribute('aria-expanded',String(showList));
   const url=new URL(location.href);
   if(showList)url.searchParams.set('view','list');else url.searchParams.delete('view');
   history.replaceState(showList?{list:true}:null,'',url);
-  resize();
+}
+
+// Keep both layouts in the same stage while the live helix buttons move.
+let listMotion=[],listVisited=false;
+const listTiles=new Map();
+function finishListMotion(){
+  if(!listMotion.length)return;
+  for(const animation of listMotion)animation.cancel();
+  listMotion=[];
+  stage.classList.remove('switching');
+  const showing=stage.classList.contains('listing');
+  list.hidden=!showing;
+  list.inert=false;
+  helix.inert=showing;
+}
+function toggleList(){
+  const opening=!stage.classList.contains('listing');
+  if(reduced.matches||!listTiles.size){
+    overview(opening);
+    return;
+  }
+  if(listMotion.length){
+    setListMode(opening);
+    for(const animation of listMotion)animation.reverse();
+    return;
+  }
+  pauseHelix();
+  stage.classList.add('switching');
+  list.hidden=false;
+  helix.inert=list.inert=true;
+  const bounds=stage.getBoundingClientRect();
+  const panel=list.getBoundingClientRect();
+  // A short helix repeats guests. Move only the largest visible copy.
+  const sources=new Map();
+  for(const button of visible){
+    const rect=button.getBoundingClientRect();
+    if(rect.bottom<=bounds.top||rect.top>=bounds.bottom||rect.right<=bounds.left||rect.left>=bounds.right)continue;
+    const id=button.dataset.person;
+    if(!sources.has(id)||sources.get(id).width<rect.width)sources.set(id,{button,width:rect.width});
+  }
+  if(opening&&!listVisited&&sources.size){
+    const [id]=[...sources].sort((a,b)=>b[1].width-a[1].width)[0];
+    const tile=listTiles.get(id);
+    if(tile)list.scrollTop=tile.offsetTop+(tile.offsetHeight-list.clientHeight)/2;
+  }
+  listVisited=true;
+  const targets=new Map();
+  for(const [id,{button}] of sources){
+    const rect=listTiles.get(id)?.querySelector('img').getBoundingClientRect();
+    if(rect&&rect.bottom>panel.top&&rect.top<panel.bottom)targets.set(button,rect);
+  }
+  setListMode(opening);
+  // One shared duration lets a second click reverse every track in place.
+  function play(element,frames){
+    const animation=element.animate(frames,{duration:600,fill:'both'});
+    if(!opening)animation.reverse();
+    listMotion.push(animation);
+    return animation;
+  }
+  const fade=[{opacity:1},{opacity:0,offset:.25},{opacity:0}];
+  // After scrolling far away the two views may have no visible guests in common.
+  const timeline=play(list,targets.size
+    ? [{opacity:0},{opacity:0,offset:.68},{opacity:1}]
+    : [{opacity:0,transform:'translateY(20px)',easing:'ease-out'},{opacity:1,transform:'none'}]);
+  play(canvas,fade);
+  play(document.querySelector('.mast'),fade);
+  if(targets.size){
+    for(const button of visible)if(!targets.has(button))play(button,fade);
+  }else{
+    play($('portraits'),[{opacity:1},{opacity:0,offset:.65},{opacity:0}]);
+  }
+  let index=0;
+  for(const [button,rect] of targets){
+    const x=rect.left+rect.width/2-bounds.left,y=rect.top+rect.height/2-bounds.top;
+    const transform=`translate3d(${x}px,${y}px,0) translate(-50%,-50%) scale(${rect.width/button.offsetWidth})`;
+    const start=.08+(index++%7)*.018;
+    const from={transform:button.style.transform,filter:button.style.filter,opacity:1};
+    const to={transform,filter:'brightness(1)',opacity:1};
+    play(button,[from,{...from,offset:start,easing:'cubic-bezier(.22,.74,.24,1)'},
+      {...to,offset:start+.6},{...to,opacity:0}]);
+  }
+  timeline.onfinish=finishListMotion;
 }
 async function refresh(){
   if(busy)return;
@@ -139,11 +227,14 @@ async function refresh(){
     const result=await get('/api/face/people');
     const next=JSON.stringify(result);
     if(next!==signature){
+      finishListMotion();
       data=result;signature=next;
       $('personTotal').textContent=data.people.length+' 位賓客';
       $('empty').hidden=!!data.people.length;
       $('empty').textContent='正在等待第一張照片';
-      $('people').replaceChildren(...data.people.map(p=>tile(p,p.count+' 張')));
+      listTiles.clear();
+      for(const person of data.people)listTiles.set(person.id,tile(person,person.count+' 張'));
+      $('people').replaceChildren(...listTiles.values());
       graph=guestGraph(data.people,data.connections||[]);
       drawGuests(graph.guests);
       // The guest endpoint omits people hidden by an administrator.
@@ -322,9 +413,11 @@ $('back').onclick=returnToHelix;
 detail.addEventListener('click',event=>{
   if(!event.target.closest('button'))returnToHelix();
 });
-$('listView').onclick=()=>overview(list.hidden);
+$('listView').onclick=toggleList;
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&!document.querySelector('dialog[open]'))returnToHelix();
+  if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;
+  if(stage.classList.contains('listing')&&!stage.hidden)toggleList();
+  else returnToHelix();
 });
 const couple=$('coupleImage');
 couple.onload=()=>couple.hidden=false;
