@@ -19,4 +19,4 @@
 
 [上傳照片](http://127.0.0.1:3001/photos.html) · [相遇星球](http://127.0.0.1:3001/people.html) · [管理後台](http://127.0.0.1:3001/admin-people.html)
 
-[設定與維護](docs/operations.md) · [API 文件](API.md)
+[設定與維護](docs/operations.md) · [API 文件](API.md) · [婚禮待辦清單](WEDDING_CHECKLIST.md)
